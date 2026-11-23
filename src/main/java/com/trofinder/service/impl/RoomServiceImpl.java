@@ -115,7 +115,8 @@ public class RoomServiceImpl implements RoomService {
     }
 
     @Override
-    public List<MapMarkerResponse> getMapMarkers(BigDecimal minLat, BigDecimal maxLat, BigDecimal minLng, BigDecimal maxLng) {
+    public List<MapMarkerResponse> getMapMarkers(BigDecimal minLat, BigDecimal maxLat, BigDecimal minLng,
+            BigDecimal maxLng) {
         if (minLat == null || maxLat == null || minLng == null || maxLng == null) {
             return roomRepository.findAllAvailableWithLocation()
                     .stream()
@@ -155,7 +156,7 @@ public class RoomServiceImpl implements RoomService {
         double lonDistance = Math.toRadians(lon2 - lon1);
         double a = Math.sin(latDistance / 2) * Math.sin(latDistance / 2)
                 + Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2))
-                * Math.sin(lonDistance / 2) * Math.sin(lonDistance / 2);
+                        * Math.sin(lonDistance / 2) * Math.sin(lonDistance / 2);
         double c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
         return R * c;
     }
@@ -401,7 +402,8 @@ public class RoomServiceImpl implements RoomService {
         return room;
     }
 
-    private void updateRoomInformation(Room room, RoomCreateRequest request, User owner, Ward ward, Set<Amenity> amenities) {
+    private void updateRoomInformation(Room room, RoomCreateRequest request, User owner, Ward ward,
+            Set<Amenity> amenities) {
         room.setOwner(owner);
         room.setWard(ward);
         room.setAmenities(amenities);
@@ -479,7 +481,8 @@ public class RoomServiceImpl implements RoomService {
     public List<RoomSummaryResponse> getMyRooms() {
         User currentUser = getCurrentUser();
         List<Room> rooms = roomRepository.findByOwnerIdAndDeletedFalse(currentUser.getId());
-        List<Appointment> appointments = appointmentRepository.findByOwnerAndDeletedFalseOrderByCreatedAtDesc(currentUser);
+        List<Appointment> appointments = appointmentRepository
+                .findByOwnerAndDeletedFalseOrderByCreatedAtDesc(currentUser);
 
         Map<Long, Long> appointmentCountMap = appointments.stream()
                 .filter(a -> a.getRoom() != null)

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { appointmentService } from '../../services/appointment.service';
 import { authService } from '../../services/auth.service';
-import { Appointment } from '../../types';
+import { Appointment, User } from '../../types';
 import {
   Calendar,
   Clock,
@@ -10,18 +10,31 @@ import {
   CheckCircle2,
   XCircle,
   Phone,
-  User,
+  User as UserIcon,
   ExternalLink,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 export const MyBookingsPage: React.FC = () => {
-  const currentUser = authService.getCurrentUser();
+  const [currentUser, setCurrentUser] = useState<User | null>(() => authService.getCurrentUser());
+
+  useEffect(() => {
+    const handleAuthChange = () => {
+      setCurrentUser(authService.getCurrentUser());
+    };
+    window.addEventListener('auth-change', handleAuthChange);
+    window.addEventListener('storage', handleAuthChange);
+    return () => {
+      window.removeEventListener('auth-change', handleAuthChange);
+      window.removeEventListener('storage', handleAuthChange);
+    };
+  }, []);
+
   const rawRole = typeof currentUser?.role === 'string' ? currentUser.role : currentUser?.role?.name || '';
   const role = rawRole.replace(/^ROLE_/, '').toUpperCase();
   const isLandlord = role === 'LANDLORD' || role === 'ADMIN';
 
-  const [activeTab, setActiveTab] = useState<'received' | 'sent'>(isLandlord ? 'received' : 'sent');
+  const [activeTab, setActiveTab] = useState<'received' | 'sent'>('received');
   const [receivedAppointments, setReceivedAppointments] = useState<Appointment[]>([]);
   const [sentAppointments, setSentAppointments] = useState<Appointment[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -29,21 +42,24 @@ export const MyBookingsPage: React.FC = () => {
 
   useEffect(() => {
     loadAppointments();
-  }, []);
+  }, [currentUser]);
 
   const loadAppointments = async () => {
     setIsLoading(true);
     try {
-      if (isLandlord) {
-        const [ownerAppts, tenantAppts] = await Promise.all([
-          appointmentService.getOwnerAppointments().catch(() => []),
-          appointmentService.getTenantAppointments().catch(() => []),
-        ]);
-        setReceivedAppointments(ownerAppts || []);
-        setSentAppointments(tenantAppts || []);
+      const [ownerAppts, tenantAppts] = await Promise.all([
+        appointmentService.getOwnerAppointments().catch(() => []),
+        appointmentService.getTenantAppointments().catch(() => []),
+      ]);
+      const validOwnerAppts = ownerAppts || [];
+      const validTenantAppts = tenantAppts || [];
+      setReceivedAppointments(validOwnerAppts);
+      setSentAppointments(validTenantAppts);
+
+      if (isLandlord || validOwnerAppts.length > 0) {
+        setActiveTab('received');
       } else {
-        const tenantAppts = await appointmentService.getTenantAppointments().catch(() => []);
-        setSentAppointments(tenantAppts || []);
+        setActiveTab('sent');
       }
     } catch (err) {
       console.error('Failed to load appointments:', err);
@@ -103,19 +119,19 @@ export const MyBookingsPage: React.FC = () => {
     <div className="max-w-4xl mx-auto px-4 py-8 space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-slate-900">
-          {isLandlord && activeTab === 'received'
+          {activeTab === 'received'
             ? 'Khách hẹn xem phòng của bạn'
-            : 'Lịch hẹn xem phòng'}
+            : 'Lịch hẹn xem phòng của bạn'}
         </h1>
         <p className="text-xs text-slate-500 mt-1">
-          {isLandlord && activeTab === 'received'
+          {activeTab === 'received'
             ? 'Quản lý và duyệt các yêu cầu đặt lịch hẹn từ người tìm trọ'
             : 'Theo dõi trạng thái các cuộc hẹn xem phòng thực tế'}
         </p>
       </div>
 
-      {/* Tabs for Landlord */}
-      {isLandlord && (
+      {/* Tabs */}
+      {(isLandlord || receivedAppointments.length > 0) && (
         <div className="flex border-b border-slate-200 gap-6">
           <button
             onClick={() => setActiveTab('received')}
@@ -227,7 +243,7 @@ export const MyBookingsPage: React.FC = () => {
                     /* Info for Landlord viewing Tenant */
                     <div className="text-xs text-slate-600 space-y-1">
                       <div className="flex items-center gap-1 md:justify-end">
-                        <User className="w-3.5 h-3.5 text-slate-400" />
+                        <UserIcon className="w-3.5 h-3.5 text-slate-400" />
                         <span className="font-semibold text-slate-800">
                           Khách: {apt.tenantName || 'Người tìm trọ'}
                         </span>
@@ -246,7 +262,7 @@ export const MyBookingsPage: React.FC = () => {
                     /* Info for Tenant viewing Landlord */
                     <div className="text-xs text-slate-600 space-y-1">
                       <div className="flex items-center gap-1 md:justify-end">
-                        <User className="w-3.5 h-3.5 text-slate-400" />
+                        <UserIcon className="w-3.5 h-3.5 text-slate-400" />
                         <span className="font-semibold text-slate-800">
                           Chủ trọ: {apt.ownerName}
                         </span>

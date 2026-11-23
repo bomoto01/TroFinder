@@ -82,7 +82,7 @@ public class AppointmentController {
     /**
      * Danh sách lịch hẹn của người thuê.
      */
-    @GetMapping("/my")
+    @GetMapping({"/my", "/tenant"})
     public ResponseEntity<ApiResponse<List<AppointmentResponse>>> getMyAppointments() {
 
         List<AppointmentResponse> response =
