@@ -103,17 +103,27 @@ export const Navbar: React.FC = () => {
                 </Link>
               )}
 
-              <div className="flex items-center gap-2 pl-2 border-l border-slate-200">
-                <div className="w-8 h-8 rounded-full bg-slate-200 flex items-center justify-center font-bold text-xs text-slate-700">
-                  {currentUser.fullName ? currentUser.fullName.charAt(0) : 'U'}
-                </div>
-                <span className="text-xs font-medium text-slate-800 hidden sm:inline-block max-w-[120px] truncate">
-                  {currentUser.fullName}
-                </span>
+              <div className="flex items-center gap-1.5 pl-2 border-l border-slate-200">
+                <Link
+                  to="/profile"
+                  title="Xem và chỉnh sửa trang cá nhân, đổi mật khẩu"
+                  className="flex items-center gap-2 hover:bg-slate-100/80 px-2 py-1 rounded-xl transition-all group"
+                >
+                  <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center font-bold text-xs shadow-xs group-hover:scale-105 transition-transform overflow-hidden">
+                    {currentUser.avatar ? (
+                      <img src={currentUser.avatar} alt={currentUser.fullName} className="w-full h-full object-cover" />
+                    ) : (
+                      currentUser.fullName ? currentUser.fullName.charAt(0).toUpperCase() : 'U'
+                    )}
+                  </div>
+                  <span className="text-xs font-semibold text-slate-800 group-hover:text-blue-600 hidden sm:inline-block max-w-[130px] truncate transition-colors">
+                    {currentUser.fullName}
+                  </span>
+                </Link>
                 <button
                   onClick={handleLogout}
                   title="Đăng xuất"
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors ml-0.5"
                 >
                   <LogOut className="w-4 h-4" />
                 </button>

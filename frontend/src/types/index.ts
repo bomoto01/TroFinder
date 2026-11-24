@@ -4,7 +4,12 @@ export interface User {
   fullName: string;
   email: string;
   phone?: string;
+  zaloPhone?: string;
   avatar?: string;
+  reputationScore?: number;
+  averageRating?: number;
+  totalReviews?: number;
+  status?: string;
   role:
     | {
         id?: number;

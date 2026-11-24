@@ -13,6 +13,7 @@ import { MyBookingsPage } from './pages/tenant/MyBookingsPage';
 import { LandlordDashboardPage } from './pages/landlord/LandlordDashboardPage';
 import { RoomCreatePage } from './pages/landlord/RoomCreatePage';
 import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
+import { ProfilePage } from './pages/user/ProfilePage';
 import { authService } from './services/auth.service';
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode; requiredRole?: string }> = ({
@@ -49,6 +50,14 @@ export const App: React.FC = () => {
             <Route path="/register" element={<RegisterPage />} />
 
             {/* Tenant Protected Routes */}
+            <Route
+              path="/profile"
+              element={
+                <ProtectedRoute>
+                  <ProfilePage />
+                </ProtectedRoute>
+              }
+            />
             <Route
               path="/chat"
               element={

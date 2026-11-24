@@ -4,11 +4,16 @@ import java.time.LocalDateTime;
 
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.trofinder.dto.request.ChangePasswordRequest;
+import com.trofinder.dto.request.UpdateProfileRequest;
 import com.trofinder.dto.response.UserResponse;
 import com.trofinder.entity.User;
+import com.trofinder.exception.BadRequestException;
+import com.trofinder.exception.DuplicateResourceException;
 import com.trofinder.exception.ResourceNotFoundException;
 import com.trofinder.mapper.UserMapper;
 import com.trofinder.repository.UserRepository;
@@ -21,8 +26,8 @@ import lombok.RequiredArgsConstructor;
 public class UserServiceImpl implements UserService {
 
     private final UserRepository userRepository;
-
     private final UserMapper userMapper;
+    private final PasswordEncoder passwordEncoder;
 
     /**
      * Lấy thông tin người dùng đang đăng nhập
@@ -30,24 +35,76 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional
     public UserResponse getCurrentUser() {
+        User user = getAuthenticatedUser();
+        // Cập nhật thời gian hoạt động gần nhất
+        user.setLastActiveAt(LocalDateTime.now());
+        return userMapper.toResponse(user);
+    }
 
+    /**
+     * Cập nhật thông tin cá nhân
+     */
+    @Override
+    @Transactional
+    public UserResponse updateProfile(UpdateProfileRequest request) {
+        User user = getAuthenticatedUser();
+
+        if (request.getPhone() != null && !request.getPhone().trim().isEmpty()) {
+            String newPhone = request.getPhone().trim();
+            if (!newPhone.equals(user.getPhone())) {
+                userRepository.findByPhone(newPhone).ifPresent(existing -> {
+                    if (!existing.getId().equals(user.getId())) {
+                        throw new DuplicateResourceException("Số điện thoại đã được sử dụng bởi tài khoản khác.");
+                    }
+                });
+                user.setPhone(newPhone);
+            }
+        }
+
+        user.setFullName(request.getFullName().trim());
+        if (request.getZaloPhone() != null) {
+            user.setZaloPhone(request.getZaloPhone().trim());
+        }
+        if (request.getAvatar() != null && !request.getAvatar().trim().isEmpty()) {
+            user.setAvatar(request.getAvatar().trim());
+        }
+
+        user.setUpdatedAt(LocalDateTime.now());
+        User savedUser = userRepository.save(user);
+        return userMapper.toResponse(savedUser);
+    }
+
+    /**
+     * Đổi mật khẩu
+     */
+    @Override
+    @Transactional
+    public void changePassword(ChangePasswordRequest request) {
+        if (!request.getNewPassword().equals(request.getConfirmPassword())) {
+            throw new BadRequestException("Mật khẩu mới và xác nhận mật khẩu không khớp.");
+        }
+
+        User user = getAuthenticatedUser();
+
+        if (!passwordEncoder.matches(request.getOldPassword(), user.getPassword())) {
+            throw new BadRequestException("Mật khẩu hiện tại không chính xác.");
+        }
+
+        user.setPassword(passwordEncoder.encode(request.getNewPassword()));
+        user.setUpdatedAt(LocalDateTime.now());
+        userRepository.save(user);
+    }
+
+    private User getAuthenticatedUser() {
         Authentication authentication =
-                SecurityContextHolder
-                        .getContext()
-                        .getAuthentication();
+                SecurityContextHolder.getContext().getAuthentication();
 
         String username = authentication.getName();
 
-        User user = userRepository
+        return userRepository
                 .findByUsername(username)
                 .orElseThrow(() ->
-                        new ResourceNotFoundException(
-                                "Không tìm thấy người dùng."));
-
-        // Cập nhật thời gian hoạt động gần nhất
-        user.setLastActiveAt(LocalDateTime.now());
-
-        return userMapper.toResponse(user);
+                        new ResourceNotFoundException("Không tìm thấy thông tin người dùng."));
     }
 
 }
