@@ -8,7 +8,6 @@ export const appointmentService = {
   },
 
   getTenantAppointments: async () => {
-    const res = await api.get<ApiResponse<Appointment[]>>('/api/appointments/tenant');
     const res = await api.get<ApiResponse<Appointment[]>>('/api/appointments/my');
     return res.data.data;
   },
