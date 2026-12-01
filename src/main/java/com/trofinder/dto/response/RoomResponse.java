@@ -43,6 +43,12 @@ public class RoomResponse {
 
     private String ownerAvatar;
 
+    private Integer ownerReputationScore;
+
+    private Double ownerAverageRating;
+
+    private Integer ownerTotalReviews;
+
     /*
      * ==========================================================
      * THÔNG TIN LIÊN HỆ

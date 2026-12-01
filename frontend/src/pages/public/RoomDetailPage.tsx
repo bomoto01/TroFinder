@@ -392,12 +392,25 @@ export const RoomDetailPage: React.FC = () => {
           <div className="p-6 rounded-2xl bg-white border border-slate-200/80 shadow-md sticky top-24 space-y-6">
             {/* Host card */}
             <div className="flex items-center gap-3 pb-4 border-b border-slate-100">
-              <div className="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center font-bold text-lg text-blue-700">
-                {room.ownerName ? room.ownerName.charAt(0) : 'U'}
+              <div className="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center font-bold text-lg text-blue-700 shrink-0 overflow-hidden">
+                {room.ownerAvatar ? (
+                  <img src={room.ownerAvatar} alt={room.ownerName} className="w-full h-full object-cover" />
+                ) : (
+                  room.ownerName ? room.ownerName.charAt(0) : 'U'
+                )}
               </div>
-              <div>
+              <div className="flex-1 min-w-0">
                 <span className="text-xs text-slate-400 block">Chủ bài đăng</span>
-                <h4 className="font-bold text-slate-900 text-sm">{room.ownerName}</h4>
+                <div className="flex flex-wrap items-center gap-2 mt-0.5">
+                  <h4 className="font-bold text-slate-900 text-sm truncate">{room.ownerName}</h4>
+                  <span
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200 shrink-0"
+                    title="Điểm uy tín của chủ trọ trên TroFinder"
+                  >
+                    <Star className="w-3 h-3 text-amber-500 fill-amber-500" />
+                    {room.ownerReputationScore ?? 100} điểm uy tín
+                  </span>
+                </div>
               </div>
             </div>
 

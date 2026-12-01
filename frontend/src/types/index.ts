@@ -53,6 +53,9 @@ export interface RoomSummary {
   ownerId: number;
   ownerName: string;
   ownerAvatar?: string;
+  ownerReputationScore?: number;
+  ownerAverageRating?: number;
+  ownerTotalReviews?: number;
   createdAt: string;
 }
 
