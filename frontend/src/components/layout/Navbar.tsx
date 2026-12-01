@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { authService } from '../../services/auth.service';
 import { User } from '../../types';
-import { Home, MapPin, MessageSquare, Calendar, Users, LogOut, PlusCircle, ShieldAlert, Sparkles } from 'lucide-react';
+import { Home, MapPin, MessageSquare, Calendar, Users, LogOut, PlusCircle, ShieldAlert } from 'lucide-react';
 
 export const Navbar: React.FC = () => {
   const navigate = useNavigate();
@@ -44,29 +44,25 @@ export const Navbar: React.FC = () => {
 
         {/* Navigation Links */}
         <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-700">
-          <Link to="/rooms" className="hover:text-blue-600 flex items-center gap-1.5 transition-colors">
+          <Link to="/rooms" className="hover:text-blue-600 flex items-center gap-1.5 transition-colors whitespace-nowrap">
             <Home className="w-4 h-4 text-slate-400" />
             Tìm phòng
           </Link>
-          <Link to="/map" className="hover:text-blue-600 flex items-center gap-1.5 transition-colors">
+          <Link to="/map" className="hover:text-blue-600 flex items-center gap-1.5 transition-colors whitespace-nowrap">
             <MapPin className="w-4 h-4 text-slate-400" />
             Bản đồ
           </Link>
-          <Link to="/rooms?ai=true" className="text-indigo-600 hover:text-indigo-700 flex items-center gap-1.5 font-semibold bg-indigo-50/80 px-2.5 py-1 rounded-full transition-colors">
-            <Sparkles className="w-4 h-4 text-indigo-500" />
-            Tìm bằng AI
-          </Link>
-          <Link to="/community" className="hover:text-blue-600 flex items-center gap-1.5 transition-colors">
+          <Link to="/community" className="hover:text-blue-600 flex items-center gap-1.5 transition-colors whitespace-nowrap">
             <Users className="w-4 h-4 text-slate-400" />
             Ở ghép & Cảnh giác
           </Link>
           {currentUser && (
             <>
-              <Link to="/chat" className="hover:text-blue-600 flex items-center gap-1.5 transition-colors">
+              <Link to="/chat" className="hover:text-blue-600 flex items-center gap-1.5 transition-colors whitespace-nowrap">
                 <MessageSquare className="w-4 h-4 text-slate-400" />
                 Tin nhắn
               </Link>
-              <Link to="/bookings" className="hover:text-blue-600 flex items-center gap-1.5 transition-colors">
+              <Link to="/bookings" className="hover:text-blue-600 flex items-center gap-1.5 transition-colors whitespace-nowrap">
                 <Calendar className="w-4 h-4 text-slate-400" />
                 Lịch hẹn
               </Link>
