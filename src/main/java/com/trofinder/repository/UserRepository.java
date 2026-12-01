@@ -84,4 +84,18 @@ public interface UserRepository extends JpaRepository<User, Long> {
     long countByStatus(UserStatus status);
 
     long countByRole_Name(String roleName);
+
+    @Query("""
+            SELECT u FROM User u
+            JOIN FETCH u.role r
+            WHERE (u.deleted IS NULL OR u.deleted = false)
+              AND (:roleName IS NULL OR :roleName = '' OR UPPER(r.name) = UPPER(:roleName))
+              AND (:keyword IS NULL OR :keyword = '' OR
+                   LOWER(u.fullName) LIKE LOWER(CONCAT('%', :keyword, '%')) OR
+                   LOWER(u.username) LIKE LOWER(CONCAT('%', :keyword, '%')) OR
+                   LOWER(COALESCE(u.email, '')) LIKE LOWER(CONCAT('%', :keyword, '%')) OR
+                   LOWER(COALESCE(u.phone, '')) LIKE LOWER(CONCAT('%', :keyword, '%')))
+            ORDER BY u.createdAt DESC
+            """)
+    List<User> searchUsersForAdmin(@Param("roleName") String roleName, @Param("keyword") String keyword);
 }

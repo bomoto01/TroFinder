@@ -1,6 +1,7 @@
 package com.trofinder.service.impl;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -11,11 +12,15 @@ import org.springframework.transaction.annotation.Transactional;
 import com.trofinder.dto.request.ChangePasswordRequest;
 import com.trofinder.dto.request.UpdateProfileRequest;
 import com.trofinder.dto.response.UserResponse;
+import com.trofinder.entity.Room;
 import com.trofinder.entity.User;
+import com.trofinder.enums.RoomStatus;
+import com.trofinder.enums.UserStatus;
 import com.trofinder.exception.BadRequestException;
 import com.trofinder.exception.DuplicateResourceException;
 import com.trofinder.exception.ResourceNotFoundException;
 import com.trofinder.mapper.UserMapper;
+import com.trofinder.repository.RoomRepository;
 import com.trofinder.repository.UserRepository;
 import com.trofinder.service.interfaces.UserService;
 
@@ -26,6 +31,7 @@ import lombok.RequiredArgsConstructor;
 public class UserServiceImpl implements UserService {
 
     private final UserRepository userRepository;
+    private final RoomRepository roomRepository;
     private final UserMapper userMapper;
     private final PasswordEncoder passwordEncoder;
 
@@ -93,6 +99,40 @@ public class UserServiceImpl implements UserService {
         user.setPassword(passwordEncoder.encode(request.getNewPassword()));
         user.setUpdatedAt(LocalDateTime.now());
         userRepository.save(user);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<UserResponse> getUsersForAdmin(String role, String keyword) {
+        return userRepository.searchUsersForAdmin(role, keyword)
+                .stream()
+                .map(userMapper::toResponse)
+                .toList();
+    }
+
+    @Override
+    @Transactional
+    public UserResponse updateUserStatus(Long userId, UserStatus status) {
+        User target = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng."));
+
+        if (target.getRole() != null && "ADMIN".equalsIgnoreCase(target.getRole().getName()) && status == UserStatus.BLOCKED) {
+            throw new BadRequestException("Không thể khóa tài khoản Quản trị viên.");
+        }
+
+        target.setStatus(status);
+        target.setUpdatedAt(LocalDateTime.now());
+        User saved = userRepository.save(target);
+
+        if (status == UserStatus.BLOCKED) {
+            List<Room> rooms = roomRepository.findByOwnerIdAndDeletedFalse(target.getId());
+            for (Room r : rooms) {
+                r.setStatus(RoomStatus.HIDDEN);
+            }
+            roomRepository.saveAll(rooms);
+        }
+
+        return userMapper.toResponse(saved);
     }
 
     private User getAuthenticatedUser() {

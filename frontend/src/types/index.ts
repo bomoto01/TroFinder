@@ -10,6 +10,7 @@ export interface User {
   averageRating?: number;
   totalReviews?: number;
   status?: string;
+  createdAt?: string;
   role:
     | {
         id?: number;

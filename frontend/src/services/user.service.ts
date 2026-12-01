@@ -29,4 +29,19 @@ export const userService = {
     const res = await api.put<ApiResponse<void>>('/api/users/change-password', data);
     return res.data;
   },
+
+  getAdminUsers: async (role?: string, keyword?: string) => {
+    const params: Record<string, string> = {};
+    if (role && role !== 'ALL') params.role = role;
+    if (keyword) params.keyword = keyword;
+    const res = await api.get<ApiResponse<User[]>>('/api/admin/users', { params });
+    return res.data.data;
+  },
+
+  updateUserStatus: async (id: number, status: 'ACTIVE' | 'BLOCKED') => {
+    const res = await api.put<ApiResponse<User>>(`/api/admin/users/${id}/status`, null, {
+      params: { status },
+    });
+    return res.data.data;
+  },
 };

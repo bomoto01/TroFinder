@@ -2,7 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { dashboardService } from '../../services/dashboard.service';
 import { reportService } from '../../services/report.service';
 import { communityService } from '../../services/community.service';
-import { AdminDashboard, Report, CommunityPost } from '../../types';
+import { userService } from '../../services/user.service';
+import { AdminDashboard, Report, CommunityPost, User } from '../../types';
 import {
   Users,
   Home,
@@ -17,6 +18,10 @@ import {
   Trash2,
   ExternalLink,
   X,
+  Search,
+  Star,
+  Lock,
+  Unlock,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
@@ -25,7 +30,13 @@ const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080';
 export const AdminDashboardPage: React.FC = () => {
   const [data, setData] = useState<AdminDashboard | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'reports' | 'community'>('reports');
+  const [activeTab, setActiveTab] = useState<'reports' | 'users' | 'community'>('reports');
+
+  // Users state
+  const [usersList, setUsersList] = useState<User[]>([]);
+  const [userRoleFilter, setUserRoleFilter] = useState<'ALL' | 'LANDLORD' | 'TENANT'>('ALL');
+  const [userKeyword, setUserKeyword] = useState('');
+  const [isLoadingUsers, setIsLoadingUsers] = useState(false);
 
   // Reports state
   const [reports, setReports] = useState<Report[]>([]);
@@ -50,6 +61,7 @@ export const AdminDashboardPage: React.FC = () => {
   useEffect(() => {
     loadDashboard();
     loadReports('ALL');
+    loadUsers('ALL', '');
     loadCommunityPosts();
   }, []);
 
@@ -85,6 +97,35 @@ export const AdminDashboardPage: React.FC = () => {
       console.error('Failed to load community posts:', err);
     } finally {
       setIsLoadingPosts(false);
+    }
+  };
+
+  const loadUsers = async (role = userRoleFilter, kw = userKeyword) => {
+    setIsLoadingUsers(true);
+    try {
+      const res = await userService.getAdminUsers(role, kw);
+      setUsersList(res || []);
+    } catch (err) {
+      console.error('Failed to load users:', err);
+    } finally {
+      setIsLoadingUsers(false);
+    }
+  };
+
+  const handleToggleUserStatus = async (user: User) => {
+    const isBlocked = user.status === 'BLOCKED';
+    const nextStatus = isBlocked ? 'ACTIVE' : 'BLOCKED';
+    const confirmMsg = isBlocked
+      ? `Bạn muốn MỞ KHÓA tài khoản "${user.fullName}"?`
+      : `Bạn muốn KHÓA tài khoản "${user.fullName}"? Toàn bộ phòng trọ của người này cũng sẽ bị ẩn.`;
+    if (!window.confirm(confirmMsg)) return;
+
+    try {
+      const updated = await userService.updateUserStatus(user.id, nextStatus);
+      setUsersList((prev) => prev.map((u) => (u.id === user.id ? updated : u)));
+      loadDashboard();
+    } catch (err: any) {
+      alert(err.response?.data?.message || 'Không thể cập nhật trạng thái tài khoản.');
     }
   };
 
@@ -213,7 +254,11 @@ export const AdminDashboardPage: React.FC = () => {
 
       {/* KPI Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs">
+        <button
+          type="button"
+          onClick={() => setActiveTab('users')}
+          className="text-left p-5 rounded-2xl bg-white border border-slate-200/80 hover:border-blue-300 shadow-xs transition-all"
+        >
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-medium text-slate-500">Người dùng</span>
             <Users className="w-4 h-4 text-blue-600" />
@@ -222,7 +267,7 @@ export const AdminDashboardPage: React.FC = () => {
           <div className="mt-2 text-[11px] text-slate-400">
             {data?.totalLandlords || 0} chủ trọ • {data?.totalTenants || 0} người thuê
           </div>
-        </div>
+        </button>
 
         <div className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs">
           <div className="flex items-center justify-between mb-2">
@@ -253,10 +298,10 @@ export const AdminDashboardPage: React.FC = () => {
       </div>
 
       {/* Main Management Tabs */}
-      <div className="flex border-b border-slate-200 gap-6">
+      <div className="flex border-b border-slate-200 gap-6 overflow-x-auto">
         <button
           onClick={() => setActiveTab('reports')}
-          className={`pb-3 text-sm font-semibold relative transition-colors flex items-center gap-2 ${
+          className={`pb-3 text-sm font-semibold relative transition-colors flex items-center gap-2 whitespace-nowrap ${
             activeTab === 'reports' ? 'text-purple-700' : 'text-slate-500 hover:text-slate-900'
           }`}
         >
@@ -273,8 +318,21 @@ export const AdminDashboardPage: React.FC = () => {
         </button>
 
         <button
+          onClick={() => setActiveTab('users')}
+          className={`pb-3 text-sm font-semibold relative transition-colors flex items-center gap-2 whitespace-nowrap ${
+            activeTab === 'users' ? 'text-purple-700' : 'text-slate-500 hover:text-slate-900'
+          }`}
+        >
+          <Users className="w-4 h-4" />
+          Chủ trọ & Người thuê ({usersList.length})
+          {activeTab === 'users' && (
+            <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-purple-600 rounded-full" />
+          )}
+        </button>
+
+        <button
           onClick={() => setActiveTab('community')}
-          className={`pb-3 text-sm font-semibold relative transition-colors flex items-center gap-2 ${
+          className={`pb-3 text-sm font-semibold relative transition-colors flex items-center gap-2 whitespace-nowrap ${
             activeTab === 'community' ? 'text-purple-700' : 'text-slate-500 hover:text-slate-900'
           }`}
         >
@@ -433,7 +491,172 @@ export const AdminDashboardPage: React.FC = () => {
         </div>
       )}
 
-      {/* Tab 2: Community Posts */}
+      {/* Tab 2: Users Management */}
+      {activeTab === 'users' && (
+        <div className="space-y-4">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white p-3 rounded-2xl border border-slate-200/80 shadow-xs">
+            <div className="flex items-center gap-2 flex-wrap">
+              {[
+                { key: 'ALL', label: 'Tất cả tài khoản' },
+                { key: 'LANDLORD', label: 'Chủ trọ' },
+                { key: 'TENANT', label: 'Người thuê' },
+              ].map((item) => (
+                <button
+                  key={item.key}
+                  onClick={() => {
+                    setUserRoleFilter(item.key as any);
+                    loadUsers(item.key as any, userKeyword);
+                  }}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors ${
+                    userRoleFilter === item.key
+                      ? 'bg-slate-900 text-white'
+                      : 'bg-slate-50 text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                loadUsers(userRoleFilter, userKeyword);
+              }}
+              className="flex items-center gap-2"
+            >
+              <div className="relative flex-1 sm:w-64">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={userKeyword}
+                  onChange={(e) => setUserKeyword(e.target.value)}
+                  placeholder="Tìm tên, SĐT, email..."
+                  className="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500"
+                />
+              </div>
+              <button
+                type="submit"
+                className="px-3.5 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold"
+              >
+                Tìm
+              </button>
+            </form>
+          </div>
+
+          {isLoadingUsers ? (
+            <div className="flex justify-center py-12">
+              <Loader2 className="w-6 h-6 animate-spin text-purple-600" />
+            </div>
+          ) : usersList.length === 0 ? (
+            <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center text-xs text-slate-500">
+              Không tìm thấy tài khoản nào phù hợp.
+            </div>
+          ) : (
+            <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase">
+                      <th className="py-3.5 px-4">Người dùng</th>
+                      <th className="py-3.5 px-4">Vai trò</th>
+                      <th className="py-3.5 px-4">Liên hệ</th>
+                      <th className="py-3.5 px-4">Uy tín</th>
+                      <th className="py-3.5 px-4">Trạng thái</th>
+                      <th className="py-3.5 px-4 text-right">Thao tác</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-xs">
+                    {usersList.map((u) => {
+                      const uRole = typeof u.role === 'string' ? u.role : u.role?.name || '';
+                      const isBlocked = u.status === 'BLOCKED';
+                      const isAdminUser = uRole.toUpperCase() === 'ADMIN';
+
+                      return (
+                        <tr key={u.id} className="hover:bg-slate-50/70 transition-colors">
+                          <td className="py-3.5 px-4">
+                            <div className="flex items-center gap-3">
+                              <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center font-bold text-xs shrink-0 overflow-hidden">
+                                {u.avatar ? (
+                                  <img src={u.avatar} alt={u.fullName} className="w-full h-full object-cover" />
+                                ) : (
+                                  u.fullName?.charAt(0).toUpperCase() || 'U'
+                                )}
+                              </div>
+                              <div>
+                                <div className="font-bold text-slate-900">{u.fullName}</div>
+                                <div className="text-[11px] text-slate-400">@{u.username}</div>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <span
+                              className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                                uRole === 'ADMIN'
+                                  ? 'bg-purple-100 text-purple-700'
+                                  : uRole === 'LANDLORD'
+                                  ? 'bg-emerald-100 text-emerald-700'
+                                  : 'bg-blue-100 text-blue-700'
+                              }`}
+                            >
+                              {uRole === 'ADMIN' ? 'Admin' : uRole === 'LANDLORD' ? 'Chủ trọ' : 'Người thuê'}
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-4 text-slate-600">
+                            <div>{u.phone || 'Chưa có SĐT'}</div>
+                            <div className="text-[11px] text-slate-400">{u.email}</div>
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 font-bold border border-amber-200">
+                              <Star className="w-3 h-3 text-amber-500 fill-amber-500" />
+                              {u.reputationScore ?? 100}
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-4">
+                            {isBlocked ? (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-red-100 text-red-700">
+                                <ShieldBan className="w-3 h-3" /> Đã khóa
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700">
+                                Hoạt động
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-3.5 px-4 text-right">
+                            {!isAdminUser && (
+                              <button
+                                onClick={() => handleToggleUserStatus(u)}
+                                className={`px-3 py-1.5 rounded-xl text-[11px] font-semibold inline-flex items-center gap-1 transition-colors ${
+                                  isBlocked
+                                    ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200'
+                                    : 'bg-red-50 text-red-600 hover:bg-red-100 border border-red-200'
+                                }`}
+                              >
+                                {isBlocked ? (
+                                  <>
+                                    <Unlock className="w-3.5 h-3.5" /> Mở khóa
+                                  </>
+                                ) : (
+                                  <>
+                                    <Lock className="w-3.5 h-3.5" /> Khóa
+                                  </>
+                                )}
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Tab 3: Community Posts */}
       {activeTab === 'community' && (
         <div className="space-y-4">
           {isLoadingPosts ? (

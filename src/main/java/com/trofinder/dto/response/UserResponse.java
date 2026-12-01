@@ -1,5 +1,7 @@
 package com.trofinder.dto.response;
 
+import java.time.LocalDateTime;
+
 import com.trofinder.enums.UserStatus;
 
 import lombok.AllArgsConstructor;
@@ -62,5 +64,7 @@ public class UserResponse {
     private Integer totalReviews;
 
     private Double responseRate;
+
+    private LocalDateTime createdAt;
 
 }
