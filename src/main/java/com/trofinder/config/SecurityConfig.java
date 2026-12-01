@@ -67,6 +67,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/map/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/amenities/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/reviews/room/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/community-posts/**").permitAll()
 
                         // AI Endpoints (Search, recommendations, and assistant)
                         .requestMatchers("/api/ai/**").permitAll()

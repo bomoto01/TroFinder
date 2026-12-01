@@ -14,6 +14,7 @@ import { LandlordDashboardPage } from './pages/landlord/LandlordDashboardPage';
 import { RoomCreatePage } from './pages/landlord/RoomCreatePage';
 import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
 import { ProfilePage } from './pages/user/ProfilePage';
+import { CommunityPage } from './pages/public/CommunityPage';
 import { authService } from './services/auth.service';
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode; requiredRole?: string }> = ({
@@ -46,6 +47,7 @@ export const App: React.FC = () => {
             <Route path="/rooms" element={<RoomListPage />} />
             <Route path="/rooms/:id" element={<RoomDetailPage />} />
             <Route path="/map" element={<MapViewPage />} />
+            <Route path="/community" element={<CommunityPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
 

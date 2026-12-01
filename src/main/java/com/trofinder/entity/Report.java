@@ -39,8 +39,12 @@ public class Report {
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "room_id", nullable = false)
+    @JoinColumn(name = "room_id", nullable = true)
     private Room room;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "reported_user_id")
+    private User reportedUser;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "reporter_id", nullable = false)
@@ -52,6 +56,12 @@ public class Report {
 
     @Column(columnDefinition = "TEXT", nullable = false)
     private String description;
+
+    @Column(name = "evidence_images", columnDefinition = "TEXT")
+    private String evidenceImages;
+
+    @Column(name = "evidence_messages", columnDefinition = "TEXT")
+    private String evidenceMessages;
 
     @Column(name = "admin_note", columnDefinition = "TEXT")
     private String adminNote;

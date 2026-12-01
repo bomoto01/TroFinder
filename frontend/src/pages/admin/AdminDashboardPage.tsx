@@ -1,14 +1,56 @@
 import React, { useState, useEffect } from 'react';
 import { dashboardService } from '../../services/dashboard.service';
-import { AdminDashboard } from '../../types';
-import { Users, Home, ShieldAlert, CheckCircle2, Clock, Loader2 } from 'lucide-react';
+import { reportService } from '../../services/report.service';
+import { communityService } from '../../services/community.service';
+import { AdminDashboard, Report, CommunityPost } from '../../types';
+import {
+  Users,
+  Home,
+  ShieldAlert,
+  CheckCircle2,
+  Clock,
+  Loader2,
+  XCircle,
+  MessageSquareWarning,
+  ShieldBan,
+  Megaphone,
+  Trash2,
+  ExternalLink,
+  X,
+} from 'lucide-react';
+import { Link } from 'react-router-dom';
+
+const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080';
 
 export const AdminDashboardPage: React.FC = () => {
   const [data, setData] = useState<AdminDashboard | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState<'reports' | 'community'>('reports');
+
+  // Reports state
+  const [reports, setReports] = useState<Report[]>([]);
+  const [reportFilter, setReportFilter] = useState<string>('ALL');
+  const [isLoadingReports, setIsLoadingReports] = useState(false);
+
+  // Process modal state
+  const [selectedReport, setSelectedReport] = useState<Report | null>(null);
+  const [lockAccount, setLockAccount] = useState(true);
+  const [publishWarning, setPublishWarning] = useState(true);
+  const [warningTitle, setWarningTitle] = useState('');
+  const [adminNote, setAdminNote] = useState('');
+  const [isProcessing, setIsProcessing] = useState(false);
+
+  // Community posts state
+  const [communityPosts, setCommunityPosts] = useState<CommunityPost[]>([]);
+  const [isLoadingPosts, setIsLoadingPosts] = useState(false);
+
+  // Image preview
+  const [previewImage, setPreviewImage] = useState<string | null>(null);
 
   useEffect(() => {
     loadDashboard();
+    loadReports('ALL');
+    loadCommunityPosts();
   }, []);
 
   const loadDashboard = async () => {
@@ -19,6 +61,136 @@ export const AdminDashboardPage: React.FC = () => {
       console.error('Failed to load admin dashboard:', err);
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const loadReports = async (status = reportFilter) => {
+    setIsLoadingReports(true);
+    try {
+      const res = await reportService.getAllReports(status, 0, 50);
+      setReports(res?.content || []);
+    } catch (err) {
+      console.error('Failed to load reports:', err);
+    } finally {
+      setIsLoadingReports(false);
+    }
+  };
+
+  const loadCommunityPosts = async () => {
+    setIsLoadingPosts(true);
+    try {
+      const res = await communityService.getAdminPosts();
+      setCommunityPosts(res || []);
+    } catch (err) {
+      console.error('Failed to load community posts:', err);
+    } finally {
+      setIsLoadingPosts(false);
+    }
+  };
+
+  const openProcessModal = (report: Report) => {
+    setSelectedReport(report);
+    setLockAccount(true);
+    setPublishWarning(true);
+    setWarningTitle(
+      report.reportedUserName
+        ? `Cảnh giác chủ trọ vi phạm: ${report.reportedUserName}`
+        : 'Cảnh giác hành vi lừa đảo cho thuê trọ'
+    );
+    setAdminNote('');
+  };
+
+  const handleApproveReport = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedReport) return;
+
+    setIsProcessing(true);
+    try {
+      const actionParts = ['APPROVE_REPORT'];
+      if (lockAccount) actionParts.push('LOCK_ACCOUNT');
+      if (publishWarning) actionParts.push('PUBLISH_WARNING');
+
+      await reportService.processReport(selectedReport.id, {
+        status: 'APPROVED',
+        action: actionParts.join(' + '),
+        adminNote: adminNote.trim() || 'Đã xác minh vi phạm từ bằng chứng người dùng cung cấp.',
+        lockAccount,
+        publishWarning,
+        warningTitle: warningTitle.trim() || undefined,
+      });
+
+      setSelectedReport(null);
+      await Promise.all([loadDashboard(), loadReports(reportFilter), loadCommunityPosts()]);
+      alert('Đã duyệt báo cáo, xử lý tài khoản và cập nhật cảnh báo thành công!');
+    } catch (err: any) {
+      alert(err.response?.data?.message || 'Không thể xử lý báo cáo.');
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handleRejectReport = async (report: Report) => {
+    const note = window.prompt('Nhập lý do từ chối báo cáo (tuỳ chọn):') ?? '';
+    try {
+      await reportService.processReport(report.id, {
+        status: 'REJECTED',
+        action: 'REJECT_REPORT',
+        adminNote: note || 'Bằng chứng chưa đủ cơ sở kết luận vi phạm.',
+        lockAccount: false,
+        publishWarning: false,
+      });
+      await Promise.all([loadDashboard(), loadReports(reportFilter)]);
+    } catch (err) {
+      alert('Không thể từ chối báo cáo.');
+    }
+  };
+
+  const handleDeleteCommunityPost = async (id: number) => {
+    if (!window.confirm('Bạn có chắc muốn xóa bài đăng này khỏi cộng đồng?')) return;
+    try {
+      await communityService.deletePost(id);
+      setCommunityPosts((prev) => prev.filter((p) => p.id !== id));
+    } catch (err) {
+      alert('Không thể xóa bài đăng.');
+    }
+  };
+
+  const getReasonLabel = (reason: string) => {
+    switch (reason) {
+      case 'SCAM':
+        return 'Lừa đảo / Chiếm đoạt cọc';
+      case 'WRONG_PRICE':
+        return 'Sai giá / Phụ phí mập mờ';
+      case 'WRONG_INFORMATION':
+        return 'Thông tin sai sự thật';
+      case 'SPAM':
+        return 'Spam / Quấy rối';
+      default:
+        return 'Vi phạm khác';
+    }
+  };
+
+  const getStatusBadge = (status: string) => {
+    switch (status) {
+      case 'APPROVED':
+      case 'RESOLVED':
+        return (
+          <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700">
+            Đã duyệt xử lý
+          </span>
+        );
+      case 'REJECTED':
+        return (
+          <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600">
+            Đã từ chối
+          </span>
+        );
+      default:
+        return (
+          <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-700">
+            Chờ duyệt
+          </span>
+        );
     }
   };
 
@@ -34,9 +206,12 @@ export const AdminDashboardPage: React.FC = () => {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
       <div>
         <h1 className="text-2xl font-bold text-slate-900">Bảng điều khiển Quản trị viên (Admin)</h1>
-        <p className="text-xs text-slate-500 mt-1">Giám sát toàn bộ hệ thống TroFinder</p>
+        <p className="text-xs text-slate-500 mt-1">
+          Giám sát hệ thống, duyệt báo cáo vi phạm chủ trọ, khóa tài khoản & đăng cảnh báo cộng đồng
+        </p>
       </div>
 
+      {/* KPI Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <div className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs">
           <div className="flex items-center justify-between mb-2">
@@ -76,6 +251,340 @@ export const AdminDashboardPage: React.FC = () => {
           <p className="mt-2 text-[11px] text-red-600 font-semibold">{data?.pendingReports || 0} chưa xử lý</p>
         </div>
       </div>
+
+      {/* Main Management Tabs */}
+      <div className="flex border-b border-slate-200 gap-6">
+        <button
+          onClick={() => setActiveTab('reports')}
+          className={`pb-3 text-sm font-semibold relative transition-colors flex items-center gap-2 ${
+            activeTab === 'reports' ? 'text-purple-700' : 'text-slate-500 hover:text-slate-900'
+          }`}
+        >
+          <ShieldAlert className="w-4 h-4" />
+          Duyệt báo cáo chủ trọ ({reports.length})
+          {(data?.pendingReports || 0) > 0 && (
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-700">
+              {data?.pendingReports} chờ duyệt
+            </span>
+          )}
+          {activeTab === 'reports' && (
+            <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-purple-600 rounded-full" />
+          )}
+        </button>
+
+        <button
+          onClick={() => setActiveTab('community')}
+          className={`pb-3 text-sm font-semibold relative transition-colors flex items-center gap-2 ${
+            activeTab === 'community' ? 'text-purple-700' : 'text-slate-500 hover:text-slate-900'
+          }`}
+        >
+          <Megaphone className="w-4 h-4" />
+          Bài đăng Ở ghép & Cảnh giác ({communityPosts.length})
+          {activeTab === 'community' && (
+            <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-purple-600 rounded-full" />
+          )}
+        </button>
+      </div>
+
+      {/* Tab 1: Reports */}
+      {activeTab === 'reports' && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-2">
+            {['ALL', 'PENDING', 'APPROVED', 'REJECTED'].map((st) => (
+              <button
+                key={st}
+                onClick={() => {
+                  setReportFilter(st);
+                  loadReports(st);
+                }}
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors ${
+                  reportFilter === st
+                    ? 'bg-slate-900 text-white'
+                    : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                {st === 'ALL'
+                  ? 'Tất cả'
+                  : st === 'PENDING'
+                  ? 'Chờ duyệt'
+                  : st === 'APPROVED'
+                  ? 'Đã duyệt'
+                  : 'Đã từ chối'}
+              </button>
+            ))}
+          </div>
+
+          {isLoadingReports ? (
+            <div className="flex justify-center py-12">
+              <Loader2 className="w-6 h-6 animate-spin text-purple-600" />
+            </div>
+          ) : reports.length === 0 ? (
+            <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center text-xs text-slate-500">
+              Không có báo cáo vi phạm nào trong mục này.
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {reports.map((report) => (
+                <div
+                  key={report.id}
+                  className="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-xs space-y-4"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-bold px-2.5 py-0.5 rounded-lg bg-red-50 text-red-700 border border-red-200">
+                          {getReasonLabel(report.reason)}
+                        </span>
+                        {getStatusBadge(report.status)}
+                        {report.reportedUserStatus === 'BLOCKED' && (
+                          <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-900 text-white flex items-center gap-1">
+                            <ShieldBan className="w-3 h-3 text-red-400" /> Tài khoản đã bị khóa
+                          </span>
+                        )}
+                      </div>
+
+                      <h3 className="font-bold text-sm text-slate-900 pt-1">
+                        Chủ trọ bị báo cáo: {report.reportedUserName || 'Chưa rõ'}{' '}
+                        {report.reportedUserPhone && (
+                          <span className="text-slate-500 font-normal">({report.reportedUserPhone})</span>
+                        )}
+                      </h3>
+
+                      <p className="text-xs text-slate-500">
+                        Người báo cáo: <strong>{report.reporterName}</strong> •{' '}
+                        {new Date(report.createdAt).toLocaleString('vi-VN')}
+                        {report.roomId && (
+                          <>
+                            {' • '}
+                            <Link to={`/rooms/${report.roomId}`} className="text-blue-600 hover:underline inline-flex items-center gap-0.5">
+                              {report.roomTitle || `Phòng #${report.roomId}`} <ExternalLink className="w-3 h-3" />
+                            </Link>
+                          </>
+                        )}
+                      </p>
+                    </div>
+
+                    {report.status === 'PENDING' && (
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          onClick={() => handleRejectReport(report)}
+                          className="px-3.5 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-semibold flex items-center gap-1"
+                        >
+                          <XCircle className="w-4 h-4" /> Từ chối
+                        </button>
+                        <button
+                          onClick={() => openProcessModal(report)}
+                          className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm"
+                        >
+                          <CheckCircle2 className="w-4 h-4" /> Duyệt & Xử lý
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Description */}
+                  <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/70 text-xs text-slate-800 whitespace-pre-line leading-relaxed">
+                    <strong>Nội dung tố cáo:</strong> {report.description}
+                  </div>
+
+                  {/* Evidence Messages */}
+                  {report.evidenceMessages && (
+                    <div className="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-1">
+                      <span className="text-xs font-bold text-amber-800 flex items-center gap-1.5">
+                        <MessageSquareWarning className="w-4 h-4" /> Đoạn tin nhắn vi phạm:
+                      </span>
+                      <p className="text-xs text-slate-700 whitespace-pre-line italic">{report.evidenceMessages}</p>
+                    </div>
+                  )}
+
+                  {/* Evidence Images */}
+                  {report.evidenceImages && report.evidenceImages.length > 0 && (
+                    <div className="space-y-1.5">
+                      <span className="text-xs font-semibold text-slate-700 block">
+                        Hình ảnh bằng chứng ({report.evidenceImages.length}):
+                      </span>
+                      <div className="flex flex-wrap gap-2.5">
+                        {report.evidenceImages.map((img, idx) => {
+                          const fullUrl = img.startsWith('http') ? img : `${API_BASE}${img}`;
+                          return (
+                            <button
+                              type="button"
+                              key={idx}
+                              onClick={() => setPreviewImage(fullUrl)}
+                              className="w-24 h-24 rounded-xl overflow-hidden border border-slate-200 hover:opacity-85 transition-opacity"
+                            >
+                              <img src={fullUrl} alt={`Bằng chứng ${idx + 1}`} className="w-full h-full object-cover" />
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {report.adminNote && (
+                    <p className="text-xs text-purple-700 bg-purple-50 px-3 py-2 rounded-xl border border-purple-100">
+                      <strong>Ghi chú Admin:</strong> {report.adminNote}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Tab 2: Community Posts */}
+      {activeTab === 'community' && (
+        <div className="space-y-4">
+          {isLoadingPosts ? (
+            <div className="flex justify-center py-12">
+              <Loader2 className="w-6 h-6 animate-spin text-purple-600" />
+            </div>
+          ) : communityPosts.length === 0 ? (
+            <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center text-xs text-slate-500">
+              Chưa có bài đăng cộng đồng nào.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {communityPosts.map((post) => (
+                <div key={post.id} className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3 shadow-xs">
+                  <div className="flex items-start justify-between gap-2">
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                        post.postType === 'SCAM_ALERT'
+                          ? 'bg-red-100 text-red-700'
+                          : 'bg-blue-100 text-blue-700'
+                      }`}
+                    >
+                      {post.postType === 'SCAM_ALERT' ? 'Cảnh giác vi phạm' : 'Tìm người ở ghép'}
+                    </span>
+                    <button
+                      onClick={() => handleDeleteCommunityPost(post.id)}
+                      className="p-1.5 rounded-lg text-red-600 hover:bg-red-50 transition-colors"
+                      title="Xóa bài đăng"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <h4 className="font-bold text-sm text-slate-900">{post.title}</h4>
+                  <p className="text-xs text-slate-600 line-clamp-3">{post.content}</p>
+                  <div className="text-[11px] text-slate-400 pt-1 flex justify-between">
+                    <span>Đăng bởi: {post.authorName}</span>
+                    <span>{new Date(post.createdAt).toLocaleDateString('vi-VN')}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Approve & Process Modal */}
+      {selectedReport && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+          <div className="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden">
+            <div className="px-6 py-4 bg-purple-50 border-b border-purple-100 flex items-center justify-between">
+              <h3 className="font-bold text-slate-900 text-base">Xử lý báo cáo vi phạm #{selectedReport.id}</h3>
+              <button
+                onClick={() => setSelectedReport(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleApproveReport} className="p-6 space-y-4">
+              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs space-y-1">
+                <div>
+                  Chủ trọ: <strong className="text-slate-900">{selectedReport.reportedUserName || 'N/A'}</strong>
+                </div>
+                <div className="text-slate-500">Lý do: {getReasonLabel(selectedReport.reason)}</div>
+              </div>
+
+              <label className="flex items-start gap-3 p-3.5 rounded-2xl border border-red-200 bg-red-50/40 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={lockAccount}
+                  onChange={(e) => setLockAccount(e.target.checked)}
+                  className="mt-0.5 rounded text-red-600"
+                />
+                <div className="text-xs">
+                  <strong className="text-red-800 block">Khóa tài khoản chủ trọ (BLOCKED)</strong>
+                  <span className="text-slate-600">
+                    Chủ trọ sẽ không thể đăng nhập và toàn bộ phòng trọ của người này sẽ bị ẩn ngay lập tức.
+                  </span>
+                </div>
+              </label>
+
+              <label className="flex items-start gap-3 p-3.5 rounded-2xl border border-amber-200 bg-amber-50/40 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={publishWarning}
+                  onChange={(e) => setPublishWarning(e.target.checked)}
+                  className="mt-0.5 rounded text-amber-600"
+                />
+                <div className="text-xs">
+                  <strong className="text-amber-900 block">Đăng bài cảnh giác lên mục "Ở ghép & Cảnh giác"</strong>
+                  <span className="text-slate-600">
+                    Tự động đăng bài kèm hình ảnh và đoạn tin nhắn bằng chứng để cộng đồng phòng tránh.
+                  </span>
+                </div>
+              </label>
+
+              {publishWarning && (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Tiêu đề bài cảnh báo</label>
+                  <input
+                    type="text"
+                    value={warningTitle}
+                    onChange={(e) => setWarningTitle(e.target.value)}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm"
+                  />
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Ghi chú xử lý của Admin</label>
+                <textarea
+                  rows={2}
+                  value={adminNote}
+                  onChange={(e) => setAdminNote(e.target.value)}
+                  placeholder="VD: Đã xác minh tin nhắn ép cọc và ảnh chuyển khoản..."
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm"
+                />
+              </div>
+
+              <div className="flex gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setSelectedReport(null)}
+                  className="flex-1 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={isProcessing}
+                  className="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-50"
+                >
+                  {isProcessing && <Loader2 className="w-4 h-4 animate-spin" />}
+                  Xác nhận xử lý
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Image Lightbox */}
+      {previewImage && (
+        <div
+          onClick={() => setPreviewImage(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-4 cursor-zoom-out"
+        >
+          <img src={previewImage} alt="Bằng chứng" className="max-w-full max-h-[90vh] rounded-2xl shadow-2xl" />
+        </div>
+      )}
     </div>
   );
 };

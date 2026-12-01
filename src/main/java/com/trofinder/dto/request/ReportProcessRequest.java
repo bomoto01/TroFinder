@@ -16,4 +16,10 @@ public class ReportProcessRequest {
     private String action;
 
     private String adminNote;
+
+    private boolean lockAccount;
+
+    private boolean publishWarning;
+
+    private String warningTitle;
 }

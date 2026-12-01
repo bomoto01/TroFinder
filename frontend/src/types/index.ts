@@ -161,15 +161,45 @@ export interface Appointment {
 
 export interface Report {
   id: number;
-  roomId: number;
-  roomTitle: string;
+  roomId?: number;
+  roomTitle?: string;
+  reportedUserId?: number;
+  reportedUserName?: string;
+  reportedUserPhone?: string;
+  reportedUserStatus?: string;
   reporterId: number;
   reporterName: string;
   reason: 'SCAM' | 'WRONG_PRICE' | 'WRONG_INFORMATION' | 'SPAM' | 'OTHER';
   description: string;
+  evidenceImages?: string[];
+  evidenceMessages?: string;
   adminNote?: string;
   status: 'PENDING' | 'REVIEWING' | 'APPROVED' | 'REJECTED' | 'RESOLVED';
   createdAt: string;
+}
+
+export interface CommunityPost {
+  id: number;
+  authorId: number;
+  authorName: string;
+  authorAvatar?: string;
+  authorRole?: string;
+  postType: 'ROOMMATE' | 'SCAM_ALERT';
+  title: string;
+  content: string;
+  budget?: number;
+  areaLocation?: string;
+  preferredGender?: 'ALL' | 'MALE' | 'FEMALE' | string;
+  contactPhone?: string;
+  imageUrls: string[];
+  evidenceMessages?: string;
+  reportedUserId?: number;
+  reportedUserName?: string;
+  reportedUserStatus?: string;
+  reportId?: number;
+  status: 'ACTIVE' | 'CLOSED' | 'HIDDEN';
+  createdAt: string;
+  updatedAt?: string;
 }
 
 export interface OwnerDashboard {

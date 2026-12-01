@@ -38,6 +38,35 @@ public class LocalFileStorageService implements FileStorageService {
                 FileType.IMAGE);
     }
 
+    @Override
+    public List<String> storeGeneralImages(
+            String folder,
+            List<MultipartFile> files) {
+
+        if (files == null || files.isEmpty()) {
+            return List.of();
+        }
+
+        try {
+            Path targetDir = Paths.get(uploadConfig.getUploadDir(), folder);
+            Files.createDirectories(targetDir);
+
+            return files.stream().map(file -> {
+                validate(file, FileType.IMAGE);
+                String fileName = generateFileName(file);
+                Path destination = targetDir.resolve(fileName);
+                try {
+                    Files.copy(file.getInputStream(), destination, StandardCopyOption.REPLACE_EXISTING);
+                } catch (IOException e) {
+                    throw new RuntimeException("Không thể lưu file.", e);
+                }
+                return "/uploads/" + folder + "/" + fileName;
+            }).toList();
+        } catch (IOException e) {
+            throw new RuntimeException("Không thể upload file.", e);
+        }
+    }
+
     // ==========================================================
     // VIDEO
     // ==========================================================

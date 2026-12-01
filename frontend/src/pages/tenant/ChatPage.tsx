@@ -3,7 +3,8 @@ import { useSearchParams } from 'react-router-dom';
 import { chatService } from '../../services/chat.service';
 import { authService } from '../../services/auth.service';
 import { Conversation, Message } from '../../types';
-import { Send, Loader2, MessageSquare, Image, CheckCheck } from 'lucide-react';
+import { Send, Loader2, MessageSquare, Image, CheckCheck, ShieldAlert } from 'lucide-react';
+import { ReportLandlordModal } from '../../components/common/ReportLandlordModal';
 
 export const ChatPage: React.FC = () => {
   const [searchParams] = useSearchParams();
@@ -17,6 +18,7 @@ export const ChatPage: React.FC = () => {
   const [isLoadingConv, setIsLoadingConv] = useState(true);
   const [isLoadingMessages, setIsLoadingMessages] = useState(false);
   const [isSending, setIsSending] = useState(false);
+  const [showReportModal, setShowReportModal] = useState(false);
 
   useEffect(() => {
     loadConversations();
@@ -144,7 +146,7 @@ export const ChatPage: React.FC = () => {
           {activeConv ? (
             <>
               {/* Header */}
-              <div className="px-6 py-3.5 border-b border-slate-200 flex items-center justify-between">
+              <div className="px-6 py-3.5 border-b border-slate-200 flex items-center justify-between gap-4">
                 <div>
                   <h3 className="font-bold text-sm text-slate-900">
                     {currentUser?.id === activeConv.tenantId ? activeConv.landlordName : activeConv.tenantName}
@@ -153,6 +155,15 @@ export const ChatPage: React.FC = () => {
                     Đang trao đổi về: {activeConv.roomTitle}
                   </span>
                 </div>
+                {currentUser?.id === activeConv.tenantId && (
+                  <button
+                    onClick={() => setShowReportModal(true)}
+                    className="px-3 py-1.5 rounded-xl border border-red-200 bg-red-50/60 hover:bg-red-100 text-red-600 text-xs font-semibold flex items-center gap-1.5 transition-colors shrink-0"
+                  >
+                    <ShieldAlert className="w-3.5 h-3.5" />
+                    Báo cáo chủ trọ
+                  </button>
+                )}
               </div>
 
               {/* Message Feed */}
@@ -214,6 +225,18 @@ export const ChatPage: React.FC = () => {
           )}
         </div>
       </div>
+
+      {activeConv && (
+        <ReportLandlordModal
+          isOpen={showReportModal}
+          onClose={() => setShowReportModal(false)}
+          roomId={activeConv.roomId}
+          roomTitle={activeConv.roomTitle}
+          reportedUserId={activeConv.landlordId}
+          reportedUserName={activeConv.landlordName}
+          availableMessages={messages}
+        />
+      )}
     </div>
   );
 };

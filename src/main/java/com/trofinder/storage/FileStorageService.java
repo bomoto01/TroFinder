@@ -13,6 +13,12 @@ public interface FileStorageService {
             Long roomId,
             List<MultipartFile> files
     );
+
+    List<String> storeGeneralImages(
+            String folder,
+            List<MultipartFile> files
+    );
+
     String storeRoomVideo(
         Long roomId,
         MultipartFile file);

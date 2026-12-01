@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { authService } from '../../services/auth.service';
 import { User } from '../../types';
-import { Home, MapPin, MessageSquare, Calendar, User as UserIcon, LogOut, PlusCircle, ShieldAlert, Sparkles } from 'lucide-react';
+import { Home, MapPin, MessageSquare, Calendar, Users, LogOut, PlusCircle, ShieldAlert, Sparkles } from 'lucide-react';
 
 export const Navbar: React.FC = () => {
   const navigate = useNavigate();
@@ -55,6 +55,10 @@ export const Navbar: React.FC = () => {
           <Link to="/rooms?ai=true" className="text-indigo-600 hover:text-indigo-700 flex items-center gap-1.5 font-semibold bg-indigo-50/80 px-2.5 py-1 rounded-full transition-colors">
             <Sparkles className="w-4 h-4 text-indigo-500" />
             Tìm bằng AI
+          </Link>
+          <Link to="/community" className="hover:text-blue-600 flex items-center gap-1.5 transition-colors">
+            <Users className="w-4 h-4 text-slate-400" />
+            Ở ghép & Cảnh giác
           </Link>
           {currentUser && (
             <>

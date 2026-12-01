@@ -7,6 +7,7 @@ import { appointmentService } from '../../services/appointment.service';
 import { aiService } from '../../services/ai.service';
 import { authService } from '../../services/auth.service';
 import { RoomDetail, Review } from '../../types';
+import { ReportLandlordModal } from '../../components/common/ReportLandlordModal';
 import {
   MapPin, Phone, MessageSquare, Calendar, CheckCircle2,
   Sparkles, Star, Send, Loader2, Zap, Droplet, ShieldAlert
@@ -23,6 +24,7 @@ export const RoomDetailPage: React.FC = () => {
 
   // Review form
   const [rating, setRating] = useState(5);
+  const [showReportModal, setShowReportModal] = useState(false);
   const [comment, setComment] = useState('');
   const [isSubmittingReview, setIsSubmittingReview] = useState(false);
 
@@ -426,10 +428,35 @@ export const RoomDetailPage: React.FC = () => {
                 <Calendar className="w-4 h-4" />
                 Đặt lịch xem phòng
               </button>
+
+              {(!currentUser || currentUser.id !== room.ownerId) && (
+                <button
+                  onClick={() => {
+                    if (!currentUser) {
+                      navigate('/login');
+                      return;
+                    }
+                    setShowReportModal(true);
+                  }}
+                  className="w-full py-2.5 border border-red-200 text-red-600 hover:bg-red-50 rounded-xl font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors mt-2"
+                >
+                  <ShieldAlert className="w-4 h-4" />
+                  Báo cáo chủ trọ / tin vi phạm
+                </button>
+              )}
             </div>
           </div>
         </div>
       </div>
+
+      <ReportLandlordModal
+        isOpen={showReportModal}
+        onClose={() => setShowReportModal(false)}
+        roomId={room.id}
+        roomTitle={room.title}
+        reportedUserId={room.ownerId}
+        reportedUserName={room.ownerName}
+      />
 
       {/* Booking Modal */}
       {showBookingModal && (
