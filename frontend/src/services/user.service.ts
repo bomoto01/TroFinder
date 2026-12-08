@@ -44,4 +44,15 @@ export const userService = {
     });
     return res.data.data;
   },
+
+  adjustUserReputation: async (id: number, delta: number, reason?: string) => {
+    const params: Record<string, string | number> = { delta };
+    if (reason && reason.trim()) {
+      params.reason = reason.trim();
+    }
+    const res = await api.put<ApiResponse<User>>(`/api/admin/users/${id}/reputation`, null, {
+      params,
+    });
+    return res.data.data;
+  },
 };

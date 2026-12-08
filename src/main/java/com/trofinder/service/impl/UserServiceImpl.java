@@ -135,6 +135,30 @@ public class UserServiceImpl implements UserService {
         return userMapper.toResponse(saved);
     }
 
+    @Override
+    @Transactional
+    public UserResponse adjustReputation(Long userId, Integer delta, String reason) {
+        if (delta == null || delta == 0) {
+            throw new BadRequestException("Số điểm điều chỉnh phải khác 0.");
+        }
+
+        User target = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng."));
+
+        if (target.getRole() != null && "ADMIN".equalsIgnoreCase(target.getRole().getName())) {
+            throw new BadRequestException("Không thể điều chỉnh điểm uy tín của Quản trị viên.");
+        }
+
+        int current = target.getReputationScore() != null ? target.getReputationScore() : 100;
+        int updatedScore = Math.max(0, Math.min(100, current + delta));
+
+        target.setReputationScore(updatedScore);
+        target.setUpdatedAt(LocalDateTime.now());
+        User saved = userRepository.save(target);
+
+        return userMapper.toResponse(saved);
+    }
+
     private User getAuthenticatedUser() {
         Authentication authentication =
                 SecurityContextHolder.getContext().getAuthentication();

@@ -38,6 +38,12 @@ export const AdminDashboardPage: React.FC = () => {
   const [userKeyword, setUserKeyword] = useState('');
   const [isLoadingUsers, setIsLoadingUsers] = useState(false);
 
+  // Reputation adjustment modal state
+  const [reputationTarget, setReputationTarget] = useState<User | null>(null);
+  const [reputationDelta, setReputationDelta] = useState<number>(-10);
+  const [reputationReason, setReputationReason] = useState('');
+  const [isAdjustingReputation, setIsAdjustingReputation] = useState(false);
+
   // Reports state
   const [reports, setReports] = useState<Report[]>([]);
   const [reportFilter, setReportFilter] = useState<string>('ALL');
@@ -126,6 +132,36 @@ export const AdminDashboardPage: React.FC = () => {
       loadDashboard();
     } catch (err: any) {
       alert(err.response?.data?.message || 'Không thể cập nhật trạng thái tài khoản.');
+    }
+  };
+
+  const openReputationModal = (user: User) => {
+    setReputationTarget(user);
+    setReputationDelta(-10);
+    setReputationReason('');
+  };
+
+  const handleAdjustReputation = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!reputationTarget) return;
+    if (!reputationDelta || reputationDelta === 0) {
+      alert('Số điểm điều chỉnh phải khác 0.');
+      return;
+    }
+
+    setIsAdjustingReputation(true);
+    try {
+      const updated = await userService.adjustUserReputation(
+        reputationTarget.id,
+        reputationDelta,
+        reputationReason
+      );
+      setUsersList((prev) => prev.map((u) => (u.id === reputationTarget.id ? updated : u)));
+      setReputationTarget(null);
+    } catch (err: any) {
+      alert(err.response?.data?.message || 'Không thể điều chỉnh điểm uy tín.');
+    } finally {
+      setIsAdjustingReputation(false);
     }
   };
 
@@ -625,24 +661,32 @@ export const AdminDashboardPage: React.FC = () => {
                           </td>
                           <td className="py-3.5 px-4 text-right">
                             {!isAdminUser && (
-                              <button
-                                onClick={() => handleToggleUserStatus(u)}
-                                className={`px-3 py-1.5 rounded-xl text-[11px] font-semibold inline-flex items-center gap-1 transition-colors ${
-                                  isBlocked
-                                    ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200'
-                                    : 'bg-red-50 text-red-600 hover:bg-red-100 border border-red-200'
-                                }`}
-                              >
-                                {isBlocked ? (
-                                  <>
-                                    <Unlock className="w-3.5 h-3.5" /> Mở khóa
-                                  </>
-                                ) : (
-                                  <>
-                                    <Lock className="w-3.5 h-3.5" /> Khóa
-                                  </>
-                                )}
-                              </button>
+                              <div className="inline-flex items-center justify-end gap-2">
+                                <button
+                                  onClick={() => openReputationModal(u)}
+                                  className="px-3 py-1.5 rounded-xl text-[11px] font-semibold inline-flex items-center gap-1 transition-colors bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200"
+                                >
+                                  <Star className="w-3.5 h-3.5" /> Trừ / Sửa uy tín
+                                </button>
+                                <button
+                                  onClick={() => handleToggleUserStatus(u)}
+                                  className={`px-3 py-1.5 rounded-xl text-[11px] font-semibold inline-flex items-center gap-1 transition-colors ${
+                                    isBlocked
+                                      ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200'
+                                      : 'bg-red-50 text-red-600 hover:bg-red-100 border border-red-200'
+                                  }`}
+                                >
+                                  {isBlocked ? (
+                                    <>
+                                      <Unlock className="w-3.5 h-3.5" /> Mở khóa
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Lock className="w-3.5 h-3.5" /> Khóa
+                                    </>
+                                  )}
+                                </button>
+                              </div>
                             )}
                           </td>
                         </tr>
@@ -792,6 +836,127 @@ export const AdminDashboardPage: React.FC = () => {
                 >
                   {isProcessing && <Loader2 className="w-4 h-4 animate-spin" />}
                   Xác nhận xử lý
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Reputation Adjustment Modal */}
+      {reputationTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+          <div className="bg-white w-full max-w-md rounded-3xl shadow-2xl border border-slate-200 overflow-hidden">
+            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-amber-50/70">
+              <div className="flex items-center gap-2 text-amber-800 font-bold text-sm">
+                <Star className="w-5 h-5 text-amber-500 fill-amber-500" />
+                Điều chỉnh điểm uy tín
+              </div>
+              <button
+                onClick={() => setReputationTarget(null)}
+                className="p-1.5 rounded-full hover:bg-slate-200/60 text-slate-500"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleAdjustReputation} className="p-6 space-y-4">
+              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs space-y-1">
+                <div className="font-bold text-slate-900 text-sm">{reputationTarget.fullName}</div>
+                <div className="text-slate-500">
+                  Vai trò:{' '}
+                  <strong className="text-slate-700">
+                    {(typeof reputationTarget.role === 'string'
+                      ? reputationTarget.role
+                      : reputationTarget.role?.name) === 'LANDLORD'
+                      ? 'Chủ trọ'
+                      : 'Người thuê'}
+                  </strong>
+                </div>
+                <div className="text-slate-600 pt-1">
+                  Điểm hiện tại:{' '}
+                  <strong className="text-amber-700">{reputationTarget.reputationScore ?? 100}</strong>
+                  {' -> '}
+                  Điểm sau điều chỉnh:{' '}
+                  <strong
+                    className={
+                      reputationDelta < 0 ? 'text-red-600' : 'text-emerald-600'
+                    }
+                  >
+                    {Math.max(
+                      0,
+                      Math.min(100, (reputationTarget.reputationScore ?? 100) + (reputationDelta || 0))
+                    )}
+                  </strong>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-2">
+                  Chọn mức trừ / cộng nhanh
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  {[-5, -10, -20, -30, 5, 10].map((val) => (
+                    <button
+                      key={val}
+                      type="button"
+                      onClick={() => setReputationDelta(val)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors ${
+                        reputationDelta === val
+                          ? val < 0
+                            ? 'bg-red-600 text-white border-red-600'
+                            : 'bg-emerald-600 text-white border-emerald-600'
+                          : val < 0
+                          ? 'bg-red-50 text-red-700 border-red-200 hover:bg-red-100'
+                          : 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+                      }`}
+                    >
+                      {val > 0 ? `+${val}` : val}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Hoặc nhập số điểm tùy chỉnh (âm để trừ, dương để cộng)
+                </label>
+                <input
+                  type="number"
+                  value={reputationDelta}
+                  onChange={(e) => setReputationDelta(Number(e.target.value))}
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Lý do (tùy chọn)
+                </label>
+                <textarea
+                  rows={2}
+                  value={reputationReason}
+                  onChange={(e) => setReputationReason(e.target.value)}
+                  placeholder="VD: Bom lịch hẹn xem phòng / Đăng tin sai thông tin..."
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm"
+                />
+              </div>
+
+              <div className="flex gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setReputationTarget(null)}
+                  className="flex-1 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={isAdjustingReputation}
+                  className="flex-1 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-50"
+                >
+                  {isAdjustingReputation && <Loader2 className="w-4 h-4 animate-spin" />}
+                  Xác nhận
                 </button>
               </div>
             </form>

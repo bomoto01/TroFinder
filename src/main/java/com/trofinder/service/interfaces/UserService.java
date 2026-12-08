@@ -34,4 +34,9 @@ public interface UserService {
      */
     UserResponse updateUserStatus(Long userId, UserStatus status);
 
+    /**
+     * Admin trừ hoặc điều chỉnh điểm uy tín của người dùng (Chủ trọ / Người thuê)
+     */
+    UserResponse adjustReputation(Long userId, Integer delta, String reason);
+
 }

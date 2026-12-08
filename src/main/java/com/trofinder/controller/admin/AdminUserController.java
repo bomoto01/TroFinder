@@ -49,4 +49,22 @@ public class AdminUserController {
                         .data(userService.updateUserStatus(id, status))
                         .build());
     }
+
+    @PutMapping("/{id}/reputation")
+    public ResponseEntity<ApiResponse<UserResponse>> adjustReputation(
+            @PathVariable Long id,
+            @RequestParam Integer delta,
+            @RequestParam(required = false) String reason) {
+
+        String msg = delta < 0
+                ? "Đã trừ " + Math.abs(delta) + " điểm uy tín"
+                : "Đã cộng " + delta + " điểm uy tín";
+
+        return ResponseEntity.ok(
+                ApiResponse.<UserResponse>builder()
+                        .success(true)
+                        .message(msg)
+                        .data(userService.adjustReputation(id, delta, reason))
+                        .build());
+    }
 }
