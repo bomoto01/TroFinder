@@ -63,6 +63,7 @@ public class RoomServiceImpl implements RoomService {
     private final CurrentUserService currentUserService;
     private final RoomVideoRepository roomVideoRepository;
     private final AppointmentRepository appointmentRepository;
+    private final GeocodingService geocodingService;
 
     // ==========================================================
     // CREATE
@@ -76,6 +77,7 @@ public class RoomServiceImpl implements RoomService {
         Set<Amenity> amenities = getAmenities(request.getAmenityIds());
 
         Room room = buildRoom(request, owner, ward, amenities);
+        geocodingService.populateCoordinatesIfMissing(room);
         return saveRoom(room);
     }
 
@@ -441,6 +443,7 @@ public class RoomServiceImpl implements RoomService {
         room.setWard(ward);
         room.setLatitude(request.getLatitude());
         room.setLongitude(request.getLongitude());
+        geocodingService.populateCoordinatesIfMissing(room);
         room.setAmenities(amenities);
         room.setAdditionalAmenities(request.getAdditionalAmenities());
         room.setAllowBooking(request.getAllowBooking());
@@ -535,6 +538,7 @@ public class RoomServiceImpl implements RoomService {
             if (room.getStatus() == null || room.getStatus() == RoomStatus.HIDDEN) {
                 room.setStatus(RoomStatus.AVAILABLE);
             }
+            geocodingService.populateCoordinatesIfMissing(room);
         }
         Room saved = roomRepository.save(room);
         return roomMapper.toSummaryResponse(saved);
