@@ -3,7 +3,8 @@ import { dashboardService } from '../../services/dashboard.service';
 import { reportService } from '../../services/report.service';
 import { communityService } from '../../services/community.service';
 import { userService } from '../../services/user.service';
-import { AdminDashboard, Report, CommunityPost, User } from '../../types';
+import { roomService } from '../../services/room.service';
+import { AdminDashboard, Report, CommunityPost, User, RoomSummary } from '../../types';
 import {
   Users,
   Home,
@@ -30,7 +31,12 @@ const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080';
 export const AdminDashboardPage: React.FC = () => {
   const [data, setData] = useState<AdminDashboard | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'reports' | 'users' | 'community'>('reports');
+  const [activeTab, setActiveTab] = useState<'reports' | 'rooms' | 'users' | 'community'>('reports');
+
+  // Rooms approval state
+  const [adminRooms, setAdminRooms] = useState<RoomSummary[]>([]);
+  const [roomApprovalFilter, setRoomApprovalFilter] = useState<'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED'>('PENDING');
+  const [isLoadingRooms, setIsLoadingRooms] = useState(false);
 
   // Users state
   const [usersList, setUsersList] = useState<User[]>([]);
@@ -67,6 +73,7 @@ export const AdminDashboardPage: React.FC = () => {
   useEffect(() => {
     loadDashboard();
     loadReports('ALL');
+    loadAdminRooms('PENDING');
     loadUsers('ALL', '');
     loadCommunityPosts();
   }, []);
@@ -91,6 +98,35 @@ export const AdminDashboardPage: React.FC = () => {
       console.error('Failed to load reports:', err);
     } finally {
       setIsLoadingReports(false);
+    }
+  };
+
+  const loadAdminRooms = async (status = roomApprovalFilter) => {
+    setIsLoadingRooms(true);
+    try {
+      const res = await roomService.getAdminRooms(status, 0, 50);
+      setAdminRooms(res?.content || []);
+    } catch (err) {
+      console.error('Failed to load admin rooms:', err);
+    } finally {
+      setIsLoadingRooms(false);
+    }
+  };
+
+  const handleApproveRoom = async (room: RoomSummary, status: 'APPROVED' | 'REJECTED') => {
+    const label = status === 'APPROVED' ? 'DUYỆT' : 'TỪ CHỐI';
+    if (!window.confirm(`Bạn muốn ${label} tin phòng "${room.title}"?`)) return;
+    try {
+      const updated = await roomService.approveRoom(room.id, status);
+      setAdminRooms((prev) => {
+        if (roomApprovalFilter !== 'ALL' && updated.approvalStatus !== roomApprovalFilter) {
+          return prev.filter((r) => r.id !== room.id);
+        }
+        return prev.map((r) => (r.id === room.id ? updated : r));
+      });
+      loadDashboard();
+    } catch (err: any) {
+      alert(err.response?.data?.message || 'Không thể cập nhật trạng thái duyệt phòng.');
     }
   };
 
@@ -314,14 +350,22 @@ export const AdminDashboardPage: React.FC = () => {
           <p className="mt-2 text-[11px] text-emerald-600 font-semibold">{data?.approvedRooms || 0} đã duyệt</p>
         </div>
 
-        <div className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs">
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTab('rooms');
+            setRoomApprovalFilter('PENDING');
+            loadAdminRooms('PENDING');
+          }}
+          className="text-left p-5 rounded-2xl bg-white border border-slate-200/80 hover:border-amber-300 shadow-xs transition-all"
+        >
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-medium text-slate-500">Phòng chờ duyệt</span>
             <Clock className="w-4 h-4 text-amber-500" />
           </div>
           <span className="text-2xl font-bold text-slate-900">{data?.pendingRooms || 0}</span>
-          <p className="mt-2 text-[11px] text-slate-400">Cần admin phê duyệt</p>
-        </div>
+          <p className="mt-2 text-[11px] text-amber-600 font-semibold">Bấm để duyệt ngay</p>
+        </button>
 
         <div className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs">
           <div className="flex items-center justify-between mb-2">
@@ -349,6 +393,24 @@ export const AdminDashboardPage: React.FC = () => {
             </span>
           )}
           {activeTab === 'reports' && (
+            <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-purple-600 rounded-full" />
+          )}
+        </button>
+
+        <button
+          onClick={() => setActiveTab('rooms')}
+          className={`pb-3 text-sm font-semibold relative transition-colors flex items-center gap-2 whitespace-nowrap ${
+            activeTab === 'rooms' ? 'text-purple-700' : 'text-slate-500 hover:text-slate-900'
+          }`}
+        >
+          <Home className="w-4 h-4" />
+          Duyệt tin phòng ({adminRooms.length})
+          {(data?.pendingRooms || 0) > 0 && (
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700">
+              {data?.pendingRooms} chờ duyệt
+            </span>
+          )}
+          {activeTab === 'rooms' && (
             <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-purple-600 rounded-full" />
           )}
         </button>
@@ -527,7 +589,134 @@ export const AdminDashboardPage: React.FC = () => {
         </div>
       )}
 
-      {/* Tab 2: Users Management */}
+      {/* Tab 2: Rooms Approval */}
+      {activeTab === 'rooms' && (
+        <div className="space-y-4">
+          <div className="flex items-center gap-2 flex-wrap">
+            {[
+              { key: 'PENDING', label: 'Chờ duyệt' },
+              { key: 'APPROVED', label: 'Đã duyệt' },
+              { key: 'REJECTED', label: 'Đã từ chối' },
+              { key: 'ALL', label: 'Tất cả' },
+            ].map((item) => (
+              <button
+                key={item.key}
+                onClick={() => {
+                  setRoomApprovalFilter(item.key as any);
+                  loadAdminRooms(item.key as any);
+                }}
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors ${
+                  roomApprovalFilter === item.key
+                    ? 'bg-slate-900 text-white'
+                    : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+
+          {isLoadingRooms ? (
+            <div className="flex justify-center py-12">
+              <Loader2 className="w-6 h-6 animate-spin text-purple-600" />
+            </div>
+          ) : adminRooms.length === 0 ? (
+            <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center text-xs text-slate-500">
+              Không có tin phòng nào trong mục này.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {adminRooms.map((room) => {
+                const thumbUrl = room.thumbnail
+                  ? room.thumbnail.startsWith('http')
+                    ? room.thumbnail
+                    : `${API_BASE}${room.thumbnail}`
+                  : null;
+                return (
+                  <div
+                    key={room.id}
+                    className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  >
+                    <div className="flex items-start gap-4">
+                      <div className="w-24 h-20 rounded-xl bg-slate-100 overflow-hidden shrink-0 border border-slate-200">
+                        {thumbUrl ? (
+                          <img src={thumbUrl} alt={room.title} className="w-full h-full object-cover" />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center text-slate-400">
+                            <Home className="w-6 h-6" />
+                          </div>
+                        )}
+                      </div>
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                              room.approvalStatus === 'APPROVED'
+                                ? 'bg-emerald-100 text-emerald-700'
+                                : room.approvalStatus === 'REJECTED'
+                                ? 'bg-red-100 text-red-700'
+                                : 'bg-amber-100 text-amber-700'
+                            }`}
+                          >
+                            {room.approvalStatus === 'APPROVED'
+                              ? 'Đã duyệt'
+                              : room.approvalStatus === 'REJECTED'
+                              ? 'Đã từ chối'
+                              : 'Chờ duyệt'}
+                          </span>
+                          <span className="text-[11px] text-slate-400">
+                            #{room.id} • {new Date(room.createdAt).toLocaleString('vi-VN')}
+                          </span>
+                        </div>
+                        <Link
+                          to={`/rooms/${room.id}`}
+                          className="font-bold text-slate-900 hover:text-blue-600 text-sm inline-flex items-center gap-1"
+                        >
+                          {room.title} <ExternalLink className="w-3.5 h-3.5" />
+                        </Link>
+                        <div className="text-xs text-slate-600">
+                          Giá:{' '}
+                          <strong className="text-red-600">
+                            {(room.price || 0).toLocaleString('vi-VN')} đ/tháng
+                          </strong>{' '}
+                          • Diện tích: <strong>{room.area} m²</strong> • Chủ trọ:{' '}
+                          <strong>{room.ownerName}</strong>
+                        </div>
+                        <div className="text-[11px] text-slate-500">
+                          {[room.address, room.wardName, room.districtName, room.provinceName]
+                            .filter(Boolean)
+                            .join(', ')}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      {room.approvalStatus !== 'APPROVED' && (
+                        <button
+                          onClick={() => handleApproveRoom(room, 'APPROVED')}
+                          className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Duyệt tin
+                        </button>
+                      )}
+                      {room.approvalStatus !== 'REJECTED' && (
+                        <button
+                          onClick={() => handleApproveRoom(room, 'REJECTED')}
+                          className="px-3.5 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 text-xs font-semibold inline-flex items-center gap-1.5"
+                        >
+                          <XCircle className="w-3.5 h-3.5" /> Từ chối
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Tab 3: Users Management */}
       {activeTab === 'users' && (
         <div className="space-y-4">
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white p-3 rounded-2xl border border-slate-200/80 shadow-xs">

@@ -510,4 +510,33 @@ public class RoomServiceImpl implements RoomService {
         room.setStatus(status);
         return saveRoom(room);
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<RoomSummaryResponse> getRoomsForAdmin(ApprovalStatus approvalStatus, Pageable pageable) {
+        Page<Room> page = approvalStatus != null
+                ? roomRepository.findByApprovalStatusAndDeletedFalseOrderByCreatedAtDesc(approvalStatus, pageable)
+                : roomRepository.findByDeletedFalseOrderByCreatedAtDesc(pageable);
+        return page.map(roomMapper::toSummaryResponse);
+    }
+
+    @Override
+    @Transactional
+    public RoomSummaryResponse approveRoom(Long id, ApprovalStatus approvalStatus) {
+        if (approvalStatus == null || approvalStatus == ApprovalStatus.PENDING) {
+            throw new BadRequestException("Trạng thái duyệt không hợp lệ.");
+        }
+        Room room = getRoom(id);
+        room.setApprovalStatus(approvalStatus);
+        if (approvalStatus == ApprovalStatus.APPROVED) {
+            if (room.getPublishedAt() == null) {
+                room.setPublishedAt(LocalDateTime.now());
+            }
+            if (room.getStatus() == null || room.getStatus() == RoomStatus.HIDDEN) {
+                room.setStatus(RoomStatus.AVAILABLE);
+            }
+        }
+        Room saved = roomRepository.save(room);
+        return roomMapper.toSummaryResponse(saved);
+    }
 }

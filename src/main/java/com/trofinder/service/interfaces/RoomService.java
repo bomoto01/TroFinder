@@ -105,4 +105,18 @@ public interface RoomService {
     String getVideo(Long roomId);
 
     void deleteVideo(Long roomId);
+
+    /**
+     * Admin lấy danh sách phòng để duyệt
+     */
+    Page<RoomSummaryResponse> getRoomsForAdmin(
+            com.trofinder.enums.ApprovalStatus approvalStatus,
+            Pageable pageable);
+
+    /**
+     * Admin duyệt hoặc từ chối tin phòng
+     */
+    RoomSummaryResponse approveRoom(
+            Long id,
+            com.trofinder.enums.ApprovalStatus approvalStatus);
 }

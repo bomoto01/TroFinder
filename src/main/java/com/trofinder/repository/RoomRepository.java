@@ -61,6 +61,12 @@ public interface RoomRepository
             ApprovalStatus approvalStatus,
             Pageable pageable);
 
+    Page<Room> findByDeletedFalseOrderByCreatedAtDesc(Pageable pageable);
+
+    Page<Room> findByApprovalStatusAndDeletedFalseOrderByCreatedAtDesc(
+            ApprovalStatus approvalStatus,
+            Pageable pageable);
+
     /*
      * ==========================================================
      * FILTER

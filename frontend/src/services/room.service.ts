@@ -79,4 +79,18 @@ export const roomService = {
     });
     return res.data.data;
   },
+
+  getAdminRooms: async (status?: 'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED', page = 0, size = 50) => {
+    const params: Record<string, string | number> = { page, size };
+    if (status && status !== 'ALL') params.status = status;
+    const res = await api.get<ApiResponse<PageResponse<RoomSummary>>>('/api/admin/rooms', { params });
+    return res.data.data;
+  },
+
+  approveRoom: async (id: number, status: 'APPROVED' | 'REJECTED') => {
+    const res = await api.put<ApiResponse<RoomSummary>>(`/api/admin/rooms/${id}/approval`, null, {
+      params: { status },
+    });
+    return res.data.data;
+  },
 };
