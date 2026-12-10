@@ -80,6 +80,15 @@ export const roomService = {
     return res.data.data;
   },
 
+  uploadVideo: async (roomId: number, file: File) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    const res = await api.post<ApiResponse<string>>(`/api/rooms/${roomId}/video`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return res.data.data;
+  },
+
   getAdminRooms: async (status?: 'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED', page = 0, size = 50) => {
     const params: Record<string, string | number> = { page, size };
     if (status && status !== 'ALL') params.status = status;

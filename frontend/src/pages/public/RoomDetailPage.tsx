@@ -10,8 +10,10 @@ import { RoomDetail, Review } from '../../types';
 import { ReportLandlordModal } from '../../components/common/ReportLandlordModal';
 import {
   MapPin, Phone, MessageSquare, Calendar, CheckCircle2,
-  Sparkles, Star, Send, Loader2, Zap, Droplet, ShieldAlert
+  Sparkles, Star, Send, Loader2, Zap, Droplet, ShieldAlert, Video
 } from 'lucide-react';
+
+const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080';
 
 export const RoomDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -263,6 +265,31 @@ export const RoomDetailPage: React.FC = () => {
               {room.description || 'Chưa có mô tả chi tiết cho phòng này.'}
             </p>
           </div>
+
+          {/* Room Video */}
+          {room.videoUrls && room.videoUrls.length > 0 && (
+            <div className="p-6 rounded-2xl bg-white border border-slate-200/80 shadow-sm space-y-3">
+              <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
+                <Video className="w-5 h-5 text-blue-600" />
+                Video thực tế phòng trọ
+              </h3>
+              <div className="space-y-4">
+                {room.videoUrls.map((url, idx) => {
+                  const fullVideoUrl = url.startsWith('http') ? url : `${API_BASE}${url}`;
+                  return (
+                    <video
+                      key={idx}
+                      src={fullVideoUrl}
+                      controls
+                      playsInline
+                      preload="metadata"
+                      className="w-full max-h-[420px] rounded-xl bg-black border border-slate-200"
+                    />
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {/* Amenities */}
           <div className="p-6 rounded-2xl bg-white border border-slate-200/80 shadow-sm space-y-3">

@@ -23,6 +23,7 @@ export const RoomCreatePage: React.FC = () => {
   const [contactPhone, setContactPhone] = useState(currentUser?.phone || '');
   const [zaloPhone, setZaloPhone] = useState(currentUser?.phone || '');
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const [selectedVideo, setSelectedVideo] = useState<File | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -55,6 +56,14 @@ export const RoomCreatePage: React.FC = () => {
           await roomService.uploadImages(room.id, selectedFiles);
         } catch {
           // ignore upload error
+        }
+      }
+
+      if (selectedVideo && room.id) {
+        try {
+          await roomService.uploadVideo(room.id, selectedVideo);
+        } catch {
+          // ignore video upload error
         }
       }
 
@@ -243,6 +252,24 @@ export const RoomCreatePage: React.FC = () => {
             className="w-full p-2.5 text-xs border border-slate-300 rounded-xl bg-slate-50"
           />
           <span className="text-[11px] text-slate-400 mt-1 block">Chọn tối đa 20 ảnh (JPG, PNG)</span>
+        </div>
+
+        <div>
+          <label className="text-xs font-semibold text-slate-700 block mb-1">Video giới thiệu phòng (tùy chọn)</label>
+          <input
+            type="file"
+            accept="video/mp4,video/webm,video/quicktime"
+            onChange={(e) => {
+              const file = e.target.files?.[0] || null;
+              setSelectedVideo(file);
+            }}
+            className="w-full p-2.5 text-xs border border-slate-300 rounded-xl bg-slate-50"
+          />
+          <span className="text-[11px] text-slate-400 mt-1 block">
+            {selectedVideo
+              ? `Đã chọn: ${selectedVideo.name} (${(selectedVideo.size / (1024 * 1024)).toFixed(1)} MB)`
+              : 'Hỗ trợ định dạng MP4, WEBM hoặc MOV (tối đa 100MB)'}
+          </span>
         </div>
 
         <button
