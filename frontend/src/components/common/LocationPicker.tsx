@@ -112,10 +112,30 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
       zoomControl: true,
     });
 
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; OpenStreetMap',
-      maxZoom: 19,
+    const googleStreetLayer = L.tileLayer('https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
+      subdomains: ['0', '1', '2', '3'],
+      attribution: '&copy; Google Maps',
+      maxZoom: 20,
     }).addTo(map);
+
+    const googleHybridLayer = L.tileLayer('https://mt{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
+      subdomains: ['0', '1', '2', '3'],
+      attribution: '&copy; Google Maps Satellite',
+      maxZoom: 20,
+    });
+
+    L.control.layers(
+      {
+        'Bản đồ Google': googleStreetLayer,
+        'Vệ tinh': googleHybridLayer,
+      },
+      undefined,
+      { position: 'topright' }
+    ).addTo(map);
+
+    setTimeout(() => {
+      map.invalidateSize();
+    }, 200);
 
     const pinIcon = L.divIcon({
       className: 'custom-location-pin',
@@ -325,7 +345,7 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
       <div>
         <div
           ref={mapContainerRef}
-          className="w-full h-56 rounded-xl border border-slate-300 overflow-hidden z-0"
+          className="w-full h-64 rounded-xl border border-slate-300 overflow-hidden z-0"
         />
         <p className="text-[11px] text-slate-500 mt-1.5">
           Mẹo: Bấm nút <strong>Tìm vị trí trên bản đồ</strong> hoặc <strong>bấm / kéo ghim đỏ</strong> trực tiếp tới đúng vị trí nhà trọ của bạn.
