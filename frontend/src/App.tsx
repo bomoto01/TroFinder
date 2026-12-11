@@ -12,6 +12,7 @@ import { ChatPage } from './pages/tenant/ChatPage';
 import { MyBookingsPage } from './pages/tenant/MyBookingsPage';
 import { LandlordDashboardPage } from './pages/landlord/LandlordDashboardPage';
 import { RoomCreatePage } from './pages/landlord/RoomCreatePage';
+import { RoomEditPage } from './pages/landlord/RoomEditPage';
 import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
 import { ProfilePage } from './pages/user/ProfilePage';
 import { CommunityPage } from './pages/public/CommunityPage';
@@ -91,6 +92,14 @@ export const App: React.FC = () => {
               element={
                 <ProtectedRoute requiredRole="LANDLORD">
                   <RoomCreatePage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/landlord/rooms/:id/edit"
+              element={
+                <ProtectedRoute requiredRole="LANDLORD">
+                  <RoomEditPage />
                 </ProtectedRoute>
               }
             />

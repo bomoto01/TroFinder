@@ -89,6 +89,11 @@ export const roomService = {
     return res.data.data;
   },
 
+  deleteVideo: async (roomId: number) => {
+    const res = await api.delete<ApiResponse<void>>(`/api/rooms/${roomId}/video`);
+    return res.data;
+  },
+
   getAdminRooms: async (status?: 'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED', page = 0, size = 50) => {
     const params: Record<string, string | number> = { page, size };
     if (status && status !== 'ALL') params.status = status;

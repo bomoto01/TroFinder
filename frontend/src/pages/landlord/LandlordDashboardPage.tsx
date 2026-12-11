@@ -22,6 +22,7 @@ import {
   AlertTriangle,
   RefreshCw,
   Trash2,
+  Pencil,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
@@ -502,6 +503,15 @@ export const LandlordDashboardPage: React.FC = () => {
                             'Đã cho thuê'
                           )}
                         </button>
+
+                        {/* Sửa phòng */}
+                        <Link
+                          to={`/landlord/rooms/${room.id}/edit`}
+                          className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:text-amber-600 hover:bg-amber-50 transition-colors"
+                          title="Chỉnh sửa thông tin phòng"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </Link>
 
                         {/* Xem trang chi tiết */}
                         <Link

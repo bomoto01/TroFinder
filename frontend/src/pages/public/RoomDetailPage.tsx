@@ -10,7 +10,8 @@ import { RoomDetail, Review } from '../../types';
 import { ReportLandlordModal } from '../../components/common/ReportLandlordModal';
 import {
   MapPin, Phone, MessageSquare, Calendar, CheckCircle2,
-  Sparkles, Star, Send, Loader2, Zap, Droplet, ShieldAlert, Video
+  Sparkles, Star, Send, Loader2, Zap, Droplet, ShieldAlert, Video,
+  X, ChevronLeft, ChevronRight, Images
 } from 'lucide-react';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080';
@@ -29,6 +30,7 @@ export const RoomDetailPage: React.FC = () => {
   const [showReportModal, setShowReportModal] = useState(false);
   const [comment, setComment] = useState('');
   const [isSubmittingReview, setIsSubmittingReview] = useState(false);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
   // Booking modal
   const [showBookingModal, setShowBookingModal] = useState(false);
@@ -179,31 +181,75 @@ export const RoomDetailPage: React.FC = () => {
       </div>
 
       {/* Image Gallery */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-2xl overflow-hidden max-h-[460px]">
-        <div className="sm:col-span-2 aspect-[16/10] bg-slate-100 overflow-hidden">
-          <img
-            src={room.imageUrls?.[0] || room.thumbnail || 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=1200&q=80'}
-            alt={room.title}
-            className="w-full h-full object-cover"
-          />
-        </div>
-        <div className="hidden sm:grid grid-rows-2 gap-3">
-          <div className="bg-slate-100 overflow-hidden">
-            <img
-              src={room.imageUrls?.[1] || 'https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=600&q=80'}
-              alt="Gallery 2"
-              className="w-full h-full object-cover"
-            />
+      {(() => {
+        const galleryImages =
+          room.imageUrls && room.imageUrls.length > 0
+            ? room.imageUrls.map((url) => (url.startsWith('http') ? url : `${API_BASE}${url}`))
+            : [
+                room.thumbnail ||
+                  'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=1200&q=80',
+              ];
+        return (
+          <div className="relative grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-2xl overflow-hidden max-h-[460px]">
+            <button
+              type="button"
+              onClick={() => setLightboxIndex(0)}
+              className="sm:col-span-2 aspect-[16/10] bg-slate-100 overflow-hidden cursor-pointer group relative"
+            >
+              <img
+                src={galleryImages[0]}
+                alt={room.title}
+                className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300"
+              />
+            </button>
+            <div className="hidden sm:grid grid-rows-2 gap-3">
+              <button
+                type="button"
+                onClick={() => setLightboxIndex(galleryImages[1] ? 1 : 0)}
+                className="bg-slate-100 overflow-hidden cursor-pointer group"
+              >
+                <img
+                  src={
+                    galleryImages[1] ||
+                    'https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=600&q=80'
+                  }
+                  alt="Gallery 2"
+                  className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+                />
+              </button>
+              <button
+                type="button"
+                onClick={() => setLightboxIndex(galleryImages[2] ? 2 : 0)}
+                className="bg-slate-100 overflow-hidden cursor-pointer group relative"
+              >
+                <img
+                  src={
+                    galleryImages[2] ||
+                    'https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?auto=format&fit=crop&w=600&q=80'
+                  }
+                  alt="Gallery 3"
+                  className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+                />
+                {galleryImages.length > 3 && (
+                  <div className="absolute inset-0 bg-slate-900/55 flex items-center justify-center text-white font-bold text-sm">
+                    +{galleryImages.length - 3} ảnh khác
+                  </div>
+                )}
+              </button>
+            </div>
+            {galleryImages.length > 1 && (
+              <button
+                type="button"
+                onClick={() => setLightboxIndex(0)}
+                className="absolute bottom-3 right-3 px-3 py-1.5 rounded-xl bg-white/95 hover:bg-white text-slate-900 text-xs font-semibold shadow-md inline-flex items-center gap-1.5"
+              >
+                <Images className="w-4 h-4" />
+                Xem tất cả ({galleryImages.length} ảnh)
+              </button>
+            )}
           </div>
-          <div className="bg-slate-100 overflow-hidden">
-            <img
-              src={room.imageUrls?.[2] || 'https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?auto=format&fit=crop&w=600&q=80'}
-              alt="Gallery 3"
-              className="w-full h-full object-cover"
-            />
-          </div>
-        </div>
-      </div>
+        );
+      })()}
 
       {/* Main Content & Sidebar */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -562,6 +608,69 @@ export const RoomDetailPage: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Full Photo Lightbox */}
+      {lightboxIndex !== null && (() => {
+        const galleryImages =
+          room.imageUrls && room.imageUrls.length > 0
+            ? room.imageUrls.map((url) => (url.startsWith('http') ? url : `${API_BASE}${url}`))
+            : [
+                room.thumbnail ||
+                  'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=1200&q=80',
+              ];
+        const safeIdx = Math.min(lightboxIndex, galleryImages.length - 1);
+        return (
+          <div
+            className="fixed inset-0 z-50 bg-slate-950/90 flex flex-col items-center justify-center p-4"
+            onClick={() => setLightboxIndex(null)}
+          >
+            <button
+              type="button"
+              onClick={() => setLightboxIndex(null)}
+              className="absolute top-4 right-4 p-2 rounded-full bg-white/10 hover:bg-white/20 text-white"
+            >
+              <X className="w-6 h-6" />
+            </button>
+
+            <div
+              className="relative max-w-5xl w-full flex items-center justify-center"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {galleryImages.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setLightboxIndex((safeIdx - 1 + galleryImages.length) % galleryImages.length)
+                  }
+                  className="p-2.5 rounded-full bg-white/15 hover:bg-white/25 text-white mr-3"
+                >
+                  <ChevronLeft className="w-6 h-6" />
+                </button>
+              )}
+
+              <img
+                src={galleryImages[safeIdx]}
+                alt={`Ảnh ${safeIdx + 1}`}
+                className="max-h-[82vh] max-w-full rounded-2xl object-contain shadow-2xl"
+              />
+
+              {galleryImages.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => setLightboxIndex((safeIdx + 1) % galleryImages.length)}
+                  className="p-2.5 rounded-full bg-white/15 hover:bg-white/25 text-white ml-3"
+                >
+                  <ChevronRight className="w-6 h-6" />
+                </button>
+              )}
+            </div>
+
+            <div className="mt-3 text-xs text-slate-300 font-medium">
+              Ảnh {safeIdx + 1} / {galleryImages.length}
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 };

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { roomService } from '../../services/room.service';
 import { authService } from '../../services/auth.service';
 import { Loader2, PlusCircle, ArrowLeft } from 'lucide-react';
+import { LocationPicker } from '../../components/common/LocationPicker';
 
 export const RoomCreatePage: React.FC = () => {
   const navigate = useNavigate();
@@ -19,6 +20,8 @@ export const RoomCreatePage: React.FC = () => {
   const [quantity, setQuantity] = useState<number>(1);
   const [address, setAddress] = useState('');
   const [wardId, setWardId] = useState<number>(1); // Default ward ID
+  const [latitude, setLatitude] = useState<number | undefined>(undefined);
+  const [longitude, setLongitude] = useState<number | undefined>(undefined);
   const [contactName, setContactName] = useState(currentUser?.fullName || '');
   const [contactPhone, setContactPhone] = useState(currentUser?.phone || '');
   const [zaloPhone, setZaloPhone] = useState(currentUser?.phone || '');
@@ -42,6 +45,8 @@ export const RoomCreatePage: React.FC = () => {
         quantity,
         address,
         wardId,
+        latitude,
+        longitude,
         contactName,
         contactPhone,
         zaloPhone,
@@ -181,17 +186,18 @@ export const RoomCreatePage: React.FC = () => {
           </div>
         </div>
 
-        <div>
-          <label className="text-xs font-semibold text-slate-700 block mb-1">Địa chỉ chi tiết *</label>
-          <input
-            type="text"
-            required
-            value={address}
-            onChange={(e) => setAddress(e.target.value)}
-            placeholder="Số nhà, ngõ ngách, tên đường..."
-            className="w-full p-3 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none"
-          />
-        </div>
+        <LocationPicker
+          wardId={wardId}
+          address={address}
+          latitude={latitude}
+          longitude={longitude}
+          onAddressChange={setAddress}
+          onWardChange={setWardId}
+          onCoordinatesChange={(lat, lng) => {
+            setLatitude(lat);
+            setLongitude(lng);
+          }}
+        />
 
         <div>
           <label className="text-xs font-semibold text-slate-700 block mb-1">Mô tả phòng</label>
