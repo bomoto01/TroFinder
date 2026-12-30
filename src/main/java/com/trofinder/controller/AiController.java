@@ -16,8 +16,11 @@ import org.springframework.web.bind.annotation.RestController;
 import com.trofinder.ai.dto.AiChatResponse;
 import com.trofinder.ai.dto.AiMapResponse;
 import com.trofinder.ai.dto.AiPromptRequest;
+import com.trofinder.ai.dto.AiRoomDraftRequest;
+import com.trofinder.ai.dto.AiRoomDraftResponse;
 import com.trofinder.ai.service.AiAssistantService;
 import com.trofinder.ai.service.AiRecommendationService;
+import com.trofinder.ai.service.AiRoomDraftService;
 import com.trofinder.ai.service.AiSearchService;
 import com.trofinder.dto.response.ApiResponse;
 import com.trofinder.dto.response.RoomSummaryResponse;
@@ -35,6 +38,7 @@ public class AiController {
     private final AiSearchService aiSearchService;
     private final AiRecommendationService aiRecommendationService;
     private final AiAssistantService aiAssistantService;
+    private final AiRoomDraftService aiRoomDraftService;
     private final CurrentUserService currentUserService;
 
     /**
@@ -116,6 +120,23 @@ public class AiController {
                                 .reply(reply)
                                 .modelProvider(aiAssistantService.getProviderName())
                                 .build())
+                        .build());
+    }
+
+    /**
+     * AI tự động trích xuất thông tin phòng từ mô tả thô hoặc viết lại mô tả chuẩn
+     */
+    @PostMapping("/room-draft")
+    public ResponseEntity<ApiResponse<AiRoomDraftResponse>> generateRoomDraft(
+            @RequestBody AiRoomDraftRequest request) {
+
+        AiRoomDraftResponse draft = aiRoomDraftService.generateDraft(request);
+
+        return ResponseEntity.ok(
+                ApiResponse.<AiRoomDraftResponse>builder()
+                        .success(true)
+                        .message("AI đã xử lý thông tin phòng")
+                        .data(draft)
                         .build());
     }
 }

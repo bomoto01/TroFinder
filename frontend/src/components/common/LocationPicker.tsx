@@ -4,6 +4,15 @@ import 'leaflet/dist/leaflet.css';
 import { MapPin, Search, Loader2 } from 'lucide-react';
 import { addressService, AddressOption } from '../../services/address.service';
 
+export interface AiLocationHint {
+  provinceName?: string;
+  districtName?: string;
+  wardName?: string;
+  address?: string;
+  rawText?: string;
+  triggerKey: number;
+}
+
 interface LocationPickerProps {
   provinceId?: number;
   districtId?: number;
@@ -11,6 +20,7 @@ interface LocationPickerProps {
   address: string;
   latitude?: number;
   longitude?: number;
+  aiLocationHint?: AiLocationHint;
   onAddressChange: (address: string) => void;
   onWardChange: (wardId: number) => void;
   onCoordinatesChange: (lat: number, lng: number) => void;
@@ -19,6 +29,42 @@ interface LocationPickerProps {
 const DEFAULT_LAT = 21.0285;
 const DEFAULT_LNG = 105.8542;
 
+const normalizeVn = (str: string): string =>
+  str
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase()
+    .replace(/^(tinh|thanh pho|tp\.?|quan|huyen|thi xa|tx\.?|phuong|xa|thi tran|tt\.?|q\.?|p\.?)\s+/i, '')
+    .trim();
+
+const findBestOption = (
+  options: AddressOption[],
+  hintName?: string,
+  fallbackText?: string
+): AddressOption | undefined => {
+  if (hintName && hintName.trim()) {
+    const target = normalizeVn(hintName);
+    const exact = options.find((o) => normalizeVn(o.name) === target);
+    if (exact) return exact;
+    const partial = options.find(
+      (o) => normalizeVn(o.name).includes(target) || target.includes(normalizeVn(o.name))
+    );
+    if (partial) return partial;
+  }
+  if (fallbackText && fallbackText.trim()) {
+    const haystack = normalizeVn(fallbackText);
+    // Prefer longer names first to avoid short false positives
+    const sorted = [...options].sort((a, b) => b.name.length - a.name.length);
+    return sorted.find((o) => {
+      const needle = normalizeVn(o.name);
+      return needle.length >= 3 && haystack.includes(needle);
+    });
+  }
+  return undefined;
+};
+
 export const LocationPicker: React.FC<LocationPickerProps> = ({
   provinceId: initialProvinceId,
   districtId: initialDistrictId,
@@ -26,6 +72,7 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
   address,
   latitude,
   longitude,
+  aiLocationHint,
   onAddressChange,
   onWardChange,
   onCoordinatesChange,
@@ -179,14 +226,15 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
     }
   }, [latitude, longitude]);
 
-  const handleGeocodeAddress = async () => {
-    const provinceName = provinces.find((p) => p.id === selectedProvinceId)?.name || '';
-    const districtName = districts.find((d) => d.id === selectedDistrictId)?.name || '';
-    const wardName = wards.find((w) => w.id === selectedWardId)?.name || '';
-
+  const runGeocodeQueries = async (
+    addr: string,
+    wardName: string,
+    districtName: string,
+    provinceName: string
+  ) => {
     const queries = [
-      [address, wardName, districtName, provinceName, 'Việt Nam'].filter(Boolean).join(', '),
-      [address, districtName, provinceName, 'Việt Nam'].filter(Boolean).join(', '),
+      [addr, wardName, districtName, provinceName, 'Việt Nam'].filter(Boolean).join(', '),
+      [addr, districtName, provinceName, 'Việt Nam'].filter(Boolean).join(', '),
       [wardName, districtName, provinceName, 'Việt Nam'].filter(Boolean).join(', '),
       [districtName, provinceName, 'Việt Nam'].filter(Boolean).join(', '),
     ].filter((q, idx, arr) => q.length > 0 && arr.indexOf(q) === idx);
@@ -239,6 +287,77 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
     } finally {
       setIsGeocoding(false);
     }
+  };
+
+  // Auto-match Province / District / Ward & geocode when AI fills from description
+  useEffect(() => {
+    if (!aiLocationHint?.triggerKey) return;
+
+    let cancelled = false;
+    const syncLocationFromAi = async () => {
+      const combinedText = [
+        aiLocationHint.rawText,
+        aiLocationHint.address,
+        aiLocationHint.wardName,
+        aiLocationHint.districtName,
+        aiLocationHint.provinceName,
+      ]
+        .filter(Boolean)
+        .join(', ');
+
+      const provList = provinces.length > 0 ? provinces : await addressService.getProvinces().catch(() => []);
+      if (cancelled || provList.length === 0) return;
+
+      const matchedProv =
+        findBestOption(provList, aiLocationHint.provinceName, combinedText) ||
+        provList.find((p) => p.id === selectedProvinceId) ||
+        provList[0];
+
+      setSelectedProvinceId(matchedProv.id);
+
+      const distList = await addressService.getDistricts(matchedProv.id).catch(() => []);
+      if (cancelled) return;
+      setDistricts(distList);
+
+      const matchedDist =
+        findBestOption(distList, aiLocationHint.districtName, combinedText) || distList[0];
+
+      if (matchedDist) {
+        setSelectedDistrictId(matchedDist.id);
+        const wardList = await addressService.getWards(matchedDist.id).catch(() => []);
+        if (cancelled) return;
+        setWards(wardList);
+
+        const matchedWard =
+          findBestOption(wardList, aiLocationHint.wardName, combinedText) || wardList[0];
+
+        if (matchedWard) {
+          setSelectedWardId(matchedWard.id);
+          onWardChange(matchedWard.id);
+        }
+
+        await runGeocodeQueries(
+          aiLocationHint.address || address,
+          matchedWard?.name || '',
+          matchedDist.name,
+          matchedProv.name
+        );
+      } else {
+        await runGeocodeQueries(aiLocationHint.address || address, '', '', matchedProv.name);
+      }
+    };
+
+    syncLocationFromAi();
+    return () => {
+      cancelled = true;
+    };
+  }, [aiLocationHint?.triggerKey]);
+
+  const handleGeocodeAddress = async () => {
+    const provinceName = provinces.find((p) => p.id === selectedProvinceId)?.name || '';
+    const districtName = districts.find((d) => d.id === selectedDistrictId)?.name || '';
+    const wardName = wards.find((w) => w.id === selectedWardId)?.name || '';
+    await runGeocodeQueries(address, wardName, districtName, provinceName);
   };
 
   return (

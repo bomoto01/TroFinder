@@ -1,6 +1,36 @@
 import { api } from './api';
 import { ApiResponse, PageResponse, RoomSummary, AiMapResponse } from '../types';
 
+export interface AiRoomDraftRequest {
+  mode: 'AUTO_FILL' | 'REWRITE';
+  rawText?: string;
+  title?: string;
+  roomType?: string;
+  area?: number;
+  price?: number;
+  deposit?: number;
+  electricPrice?: number;
+  waterPrice?: number;
+  address?: string;
+  description?: string;
+}
+
+export interface AiRoomDraftResponse {
+  title?: string;
+  roomType?: string;
+  area?: number;
+  price?: number;
+  deposit?: number;
+  electricPrice?: number;
+  waterPrice?: number;
+  address?: string;
+  provinceName?: string;
+  districtName?: string;
+  wardName?: string;
+  description?: string;
+  modelProvider?: string;
+}
+
 export const aiService = {
   searchMapByAi: async (prompt: string) => {
     const res = await api.post<ApiResponse<AiMapResponse>>('/api/ai/map', { prompt });
@@ -26,6 +56,11 @@ export const aiService = {
       prompt,
       roomId,
     });
+    return res.data.data;
+  },
+
+  generateRoomDraft: async (data: AiRoomDraftRequest) => {
+    const res = await api.post<ApiResponse<AiRoomDraftResponse>>('/api/ai/room-draft', data);
     return res.data.data;
   },
 };

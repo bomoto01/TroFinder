@@ -2,8 +2,9 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { roomService } from '../../services/room.service';
 import { authService } from '../../services/auth.service';
-import { Loader2, PlusCircle, ArrowLeft } from 'lucide-react';
-import { LocationPicker } from '../../components/common/LocationPicker';
+import { aiService } from '../../services/ai.service';
+import { Loader2, PlusCircle, ArrowLeft, Sparkles, Wand2 } from 'lucide-react';
+import { LocationPicker, AiLocationHint } from '../../components/common/LocationPicker';
 
 export const RoomCreatePage: React.FC = () => {
   const navigate = useNavigate();
@@ -14,6 +15,7 @@ export const RoomCreatePage: React.FC = () => {
   const [roomType, setRoomType] = useState('BOARDING_HOUSE');
   const [price, setPrice] = useState<number>(3000000);
   const [deposit, setDeposit] = useState<number>(3000000);
+  const [depositEditedManually, setDepositEditedManually] = useState(false);
   const [electricPrice, setElectricPrice] = useState<number>(3500);
   const [waterPrice, setWaterPrice] = useState<number>(25000);
   const [area, setArea] = useState<number>(25);
@@ -28,6 +30,73 @@ export const RoomCreatePage: React.FC = () => {
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [selectedVideo, setSelectedVideo] = useState<File | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // AI Draft Assistant
+  const [aiRawText, setAiRawText] = useState('');
+  const [isAiGenerating, setIsAiGenerating] = useState(false);
+  const [aiMessage, setAiMessage] = useState<string | null>(null);
+  const [aiLocationHint, setAiLocationHint] = useState<AiLocationHint | undefined>(undefined);
+
+  const handleAiFill = async (mode: 'AUTO_FILL' | 'REWRITE') => {
+    if (mode === 'AUTO_FILL' && !aiRawText.trim()) {
+      alert('Vui lòng nhập hoặc dán đoạn mô tả phòng để AI tự điền.');
+      return;
+    }
+
+    setIsAiGenerating(true);
+    setAiMessage(null);
+    try {
+      const res = await aiService.generateRoomDraft({
+        mode,
+        rawText: aiRawText,
+        title,
+        roomType,
+        area,
+        price,
+        deposit,
+        electricPrice,
+        waterPrice,
+        address,
+        description,
+      });
+
+      if (res.title) setTitle(res.title);
+      if (mode === 'AUTO_FILL') {
+        if (res.roomType) setRoomType(res.roomType);
+        if (res.area) setArea(Number(res.area));
+        if (res.price) setPrice(Number(res.price));
+        if (res.deposit !== undefined && res.deposit !== null) {
+          setDeposit(Number(res.deposit));
+          setDepositEditedManually(true);
+        } else if (res.price) {
+          setDeposit(Number(res.price));
+          setDepositEditedManually(false);
+        }
+        if (res.electricPrice) setElectricPrice(Number(res.electricPrice));
+        if (res.waterPrice) setWaterPrice(Number(res.waterPrice));
+        if (res.address) setAddress(res.address);
+        setAiLocationHint({
+          provinceName: res.provinceName,
+          districtName: res.districtName,
+          wardName: res.wardName,
+          address: res.address,
+          rawText: aiRawText,
+          triggerKey: Date.now(),
+        });
+      }
+      if (res.description) setDescription(res.description);
+
+      setAiMessage(
+        mode === 'AUTO_FILL'
+          ? `Đã tự động điền thông tin & viết mô tả (${res.modelProvider || 'AI'}). Bạn hãy kiểm tra lại và chọn Tỉnh/Quận/Phường nếu cần.`
+          : `AI đã viết lại tiêu đề & mô tả khớp với thông số phòng (${res.modelProvider || 'AI'}).`
+      );
+    } catch (err: any) {
+      alert(err.response?.data?.message || 'AI không thể xử lý lúc này. Vui lòng thử lại.');
+    } finally {
+      setIsAiGenerating(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -96,6 +165,59 @@ export const RoomCreatePage: React.FC = () => {
       </div>
 
       <form onSubmit={handleSubmit} className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-md space-y-6">
+        {/* AI Assistant Box */}
+        <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-indigo-50 via-blue-50 to-purple-50 border border-indigo-200/80 space-y-3">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-2">
+              <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center shadow-xs">
+                <Sparkles className="w-4 h-4" />
+              </div>
+              <div>
+                <h2 className="text-sm font-bold text-slate-900">Trợ lý AI điền & viết bài đăng</h2>
+                <p className="text-[11px] text-slate-600">
+                  Dán mô tả có sẵn để AI tự điền các ô thông tin, hoặc để AI viết lại nội dung khớp với phòng
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <textarea
+            rows={3}
+            value={aiRawText}
+            onChange={(e) => setAiRawText(e.target.value)}
+            placeholder="VD: Cho thuê phòng trọ khép kín ngõ 68 Hồ Tùng Mậu, Cầu Giấy, 28m2, giá 3.5 triệu/tháng, cọc 1 tháng, điện 3.8k, nước 30k, có điều hòa, nóng lạnh, ban công thoáng mát..."
+            className="w-full p-3 text-xs sm:text-sm border border-indigo-200 rounded-xl bg-white/95 focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+          />
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={isAiGenerating}
+              onClick={() => handleAiFill('AUTO_FILL')}
+              className="px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs disabled:opacity-50"
+            >
+              {isAiGenerating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+              AI tự điền từ mô tả
+            </button>
+
+            <button
+              type="button"
+              disabled={isAiGenerating}
+              onClick={() => handleAiFill('REWRITE')}
+              className="px-4 py-2 rounded-xl bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
+            >
+              {isAiGenerating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Wand2 className="w-3.5 h-3.5" />}
+              AI viết lại / sinh mô tả khớp phòng
+            </button>
+          </div>
+
+          {aiMessage && (
+            <p className="text-[11px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">
+              {aiMessage}
+            </p>
+          )}
+        </div>
+
         <div>
           <label className="text-xs font-semibold text-slate-700 block mb-1">Tiêu đề bài đăng *</label>
           <input
@@ -146,7 +268,13 @@ export const RoomCreatePage: React.FC = () => {
               min={100000}
               step={100000}
               value={price}
-              onChange={(e) => setPrice(Number(e.target.value))}
+              onChange={(e) => {
+                const nextPrice = Number(e.target.value);
+                setPrice(nextPrice);
+                if (!depositEditedManually) {
+                  setDeposit(nextPrice);
+                }
+              }}
               className="w-full p-3 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none"
             />
           </div>
@@ -158,7 +286,10 @@ export const RoomCreatePage: React.FC = () => {
               min={0}
               step={100000}
               value={deposit}
-              onChange={(e) => setDeposit(Number(e.target.value))}
+              onChange={(e) => {
+                setDeposit(Number(e.target.value));
+                setDepositEditedManually(true);
+              }}
               className="w-full p-3 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none"
             />
           </div>
@@ -191,6 +322,7 @@ export const RoomCreatePage: React.FC = () => {
           address={address}
           latitude={latitude}
           longitude={longitude}
+          aiLocationHint={aiLocationHint}
           onAddressChange={setAddress}
           onWardChange={setWardId}
           onCoordinatesChange={(lat, lng) => {
@@ -200,7 +332,17 @@ export const RoomCreatePage: React.FC = () => {
         />
 
         <div>
-          <label className="text-xs font-semibold text-slate-700 block mb-1">Mô tả phòng</label>
+          <div className="flex items-center justify-between mb-1">
+            <label className="text-xs font-semibold text-slate-700">Mô tả phòng</label>
+            <button
+              type="button"
+              disabled={isAiGenerating}
+              onClick={() => handleAiFill('REWRITE')}
+              className="text-[11px] font-semibold text-indigo-600 hover:text-indigo-700 inline-flex items-center gap-1"
+            >
+              <Wand2 className="w-3 h-3" /> AI viết lại cho hay hơn
+            </button>
+          </div>
           <textarea
             rows={4}
             value={description}
