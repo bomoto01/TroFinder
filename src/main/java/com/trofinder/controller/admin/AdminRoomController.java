@@ -42,7 +42,8 @@ public class AdminRoomController {
     @PutMapping("/{id}/approval")
     public ResponseEntity<ApiResponse<RoomSummaryResponse>> approveRoom(
             @PathVariable Long id,
-            @RequestParam ApprovalStatus status) {
+            @RequestParam ApprovalStatus status,
+            @RequestParam(required = false) String reason) {
 
         String message = status == ApprovalStatus.APPROVED
                 ? "Đã duyệt bài đăng phòng trọ"
@@ -52,7 +53,7 @@ public class AdminRoomController {
                 ApiResponse.<RoomSummaryResponse>builder()
                         .success(true)
                         .message(message)
-                        .data(roomService.approveRoom(id, status))
+                        .data(roomService.approveRoom(id, status, reason))
                         .build());
     }
 }

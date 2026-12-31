@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { roomService } from '../../services/room.service';
+import { amenityService, AmenityItem } from '../../services/amenity.service';
 import { LocationPicker } from '../../components/common/LocationPicker';
 import { Save, Loader2, ArrowLeft, Trash2, Video } from 'lucide-react';
 
@@ -35,6 +36,18 @@ export const RoomEditPage: React.FC = () => {
   const [existingVideos, setExistingVideos] = useState<string[]>([]);
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [selectedVideo, setSelectedVideo] = useState<File | null>(null);
+  const [amenitiesList, setAmenitiesList] = useState<AmenityItem[]>([]);
+  const [selectedAmenityIds, setSelectedAmenityIds] = useState<number[]>([]);
+
+  useEffect(() => {
+    amenityService.getAll().then(setAmenitiesList).catch(() => {});
+  }, []);
+
+  const toggleAmenity = (id: number) => {
+    setSelectedAmenityIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
 
   useEffect(() => {
     if (!roomId) return;
@@ -103,7 +116,7 @@ export const RoomEditPage: React.FC = () => {
         allowBooking: true,
         allowCall: true,
         allowChat: true,
-        amenityIds: [],
+        amenityIds: selectedAmenityIds,
       });
 
       if (selectedFiles.length > 0) {
@@ -327,6 +340,33 @@ export const RoomEditPage: React.FC = () => {
                   className="w-20 h-20 object-cover rounded-xl border border-slate-200"
                 />
               ))}
+            </div>
+          </div>
+        )}
+
+        {amenitiesList.length > 0 && (
+          <div>
+            <label className="text-xs font-semibold text-slate-700 block mb-2">
+              Tiện ích phòng ({selectedAmenityIds.length} đã chọn)
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {amenitiesList.map((a) => {
+                const active = selectedAmenityIds.includes(a.id);
+                return (
+                  <button
+                    key={a.id}
+                    type="button"
+                    onClick={() => toggleAmenity(a.id)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors ${
+                      active
+                        ? 'bg-blue-600 text-white border-blue-600'
+                        : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    {a.name}
+                  </button>
+                );
+              })}
             </div>
           </div>
         )}

@@ -118,5 +118,6 @@ public interface RoomService {
      */
     RoomSummaryResponse approveRoom(
             Long id,
-            com.trofinder.enums.ApprovalStatus approvalStatus);
+            com.trofinder.enums.ApprovalStatus approvalStatus,
+            String reason);
 }

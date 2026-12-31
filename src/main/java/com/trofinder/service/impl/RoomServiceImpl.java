@@ -42,6 +42,9 @@ import com.trofinder.repository.RoomVideoRepository;
 import com.trofinder.repository.WardRepository;
 import com.trofinder.service.interfaces.CurrentUserService;
 import com.trofinder.service.interfaces.RoomService;
+import com.trofinder.dto.request.NotificationCreateRequest;
+import com.trofinder.enums.NotificationType;
+import com.trofinder.service.interfaces.NotificationService;
 import com.trofinder.specification.RoomSpecification;
 import com.trofinder.storage.FileStorageService;
 
@@ -64,6 +67,7 @@ public class RoomServiceImpl implements RoomService {
     private final RoomVideoRepository roomVideoRepository;
     private final AppointmentRepository appointmentRepository;
     private final GeocodingService geocodingService;
+    private final NotificationService notificationService;
 
     // ==========================================================
     // CREATE
@@ -525,7 +529,7 @@ public class RoomServiceImpl implements RoomService {
 
     @Override
     @Transactional
-    public RoomSummaryResponse approveRoom(Long id, ApprovalStatus approvalStatus) {
+    public RoomSummaryResponse approveRoom(Long id, ApprovalStatus approvalStatus, String reason) {
         if (approvalStatus == null || approvalStatus == ApprovalStatus.PENDING) {
             throw new BadRequestException("Trạng thái duyệt không hợp lệ.");
         }
@@ -541,6 +545,27 @@ public class RoomServiceImpl implements RoomService {
             geocodingService.populateCoordinatesIfMissing(room);
         }
         Room saved = roomRepository.save(room);
+
+        if (saved.getOwner() != null && saved.getOwner().getId() != null) {
+            try {
+                boolean approved = approvalStatus == ApprovalStatus.APPROVED;
+                String trimmedReason = reason != null ? reason.trim() : "";
+                String content = approved
+                        ? "Bài đăng \"" + saved.getTitle() + "\" của bạn đã được Admin phê duyệt và hiển thị công khai."
+                        : "Bài đăng \"" + saved.getTitle() + "\" của bạn đã bị từ chối."
+                                + (!trimmedReason.isEmpty() ? " Lý do: " + trimmedReason : " Vui lòng kiểm tra và chỉnh sửa lại.");
+                notificationService.create(NotificationCreateRequest.builder()
+                        .userId(saved.getOwner().getId())
+                        .title(approved ? "Tin phòng đã được duyệt" : "Tin phòng chưa được duyệt")
+                        .content(content)
+                        .type(approved ? NotificationType.NEW_ROOM : NotificationType.SYSTEM)
+                        .referenceId(saved.getId())
+                        .build());
+            } catch (Exception ignored) {
+                // Không để lỗi thông báo làm gián đoạn việc duyệt phòng
+            }
+        }
+
         return roomMapper.toSummaryResponse(saved);
     }
 }

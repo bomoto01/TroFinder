@@ -2,7 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { authService } from '../../services/auth.service';
 import { User } from '../../types';
-import { Home, MapPin, MessageSquare, Calendar, Users, LogOut, PlusCircle, ShieldAlert } from 'lucide-react';
+import { Home, MapPin, MessageSquare, Calendar, Users, LogOut, PlusCircle, ShieldAlert, Heart } from 'lucide-react';
+import { NotificationBell } from './NotificationBell';
 
 export const Navbar: React.FC = () => {
   const navigate = useNavigate();
@@ -104,6 +105,14 @@ export const Navbar: React.FC = () => {
               )}
 
               <div className="flex items-center gap-1.5 pl-2 border-l border-slate-200">
+                <Link
+                  to="/favorites"
+                  title="Phòng đã lưu"
+                  className="p-2 rounded-xl text-slate-500 hover:text-red-500 hover:bg-red-50 transition-colors"
+                >
+                  <Heart className="w-4 h-4" />
+                </Link>
+                <NotificationBell />
                 <Link
                   to="/profile"
                   title="Xem và chỉnh sửa trang cá nhân, đổi mật khẩu"

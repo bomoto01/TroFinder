@@ -10,6 +10,8 @@ import { LoginPage } from './pages/auth/LoginPage';
 import { RegisterPage } from './pages/auth/RegisterPage';
 import { ChatPage } from './pages/tenant/ChatPage';
 import { MyBookingsPage } from './pages/tenant/MyBookingsPage';
+import { FavoritesPage } from './pages/tenant/FavoritesPage';
+import { CompareRoomsPage } from './pages/tenant/CompareRoomsPage';
 import { LandlordDashboardPage } from './pages/landlord/LandlordDashboardPage';
 import { RoomCreatePage } from './pages/landlord/RoomCreatePage';
 import { RoomEditPage } from './pages/landlord/RoomEditPage';
@@ -74,6 +76,22 @@ export const App: React.FC = () => {
               element={
                 <ProtectedRoute>
                   <MyBookingsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/favorites"
+              element={
+                <ProtectedRoute>
+                  <FavoritesPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/compare"
+              element={
+                <ProtectedRoute>
+                  <CompareRoomsPage />
                 </ProtectedRoute>
               }
             />

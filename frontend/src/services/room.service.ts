@@ -101,9 +101,13 @@ export const roomService = {
     return res.data.data;
   },
 
-  approveRoom: async (id: number, status: 'APPROVED' | 'REJECTED') => {
+  approveRoom: async (id: number, status: 'APPROVED' | 'REJECTED', reason?: string) => {
+    const params: Record<string, string> = { status };
+    if (reason && reason.trim()) {
+      params.reason = reason.trim();
+    }
     const res = await api.put<ApiResponse<RoomSummary>>(`/api/admin/rooms/${id}/approval`, null, {
-      params: { status },
+      params,
     });
     return res.data.data;
   },

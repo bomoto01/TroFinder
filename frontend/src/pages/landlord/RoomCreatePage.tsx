@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { roomService } from '../../services/room.service';
 import { authService } from '../../services/auth.service';
 import { aiService } from '../../services/ai.service';
+import { amenityService, AmenityItem } from '../../services/amenity.service';
 import { Loader2, PlusCircle, ArrowLeft, Sparkles, Wand2 } from 'lucide-react';
 import { LocationPicker, AiLocationHint } from '../../components/common/LocationPicker';
 
@@ -30,6 +31,20 @@ export const RoomCreatePage: React.FC = () => {
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [selectedVideo, setSelectedVideo] = useState<File | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Amenities
+  const [amenitiesList, setAmenitiesList] = useState<AmenityItem[]>([]);
+  const [selectedAmenityIds, setSelectedAmenityIds] = useState<number[]>([]);
+
+  useEffect(() => {
+    amenityService.getAll().then(setAmenitiesList).catch(() => {});
+  }, []);
+
+  const toggleAmenity = (id: number) => {
+    setSelectedAmenityIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
 
   // AI Draft Assistant
   const [aiRawText, setAiRawText] = useState('');
@@ -83,6 +98,15 @@ export const RoomCreatePage: React.FC = () => {
           rawText: aiRawText,
           triggerKey: Date.now(),
         });
+        if (amenitiesList.length > 0) {
+          const lowerRaw = aiRawText.toLowerCase();
+          const matchedIds = amenitiesList
+            .filter((a) => a.name && lowerRaw.includes(a.name.toLowerCase()))
+            .map((a) => a.id);
+          if (matchedIds.length > 0) {
+            setSelectedAmenityIds((prev) => Array.from(new Set([...prev, ...matchedIds])));
+          }
+        }
       }
       if (res.description) setDescription(res.description);
 
@@ -122,7 +146,7 @@ export const RoomCreatePage: React.FC = () => {
         allowBooking: true,
         allowCall: true,
         allowChat: true,
-        amenityIds: [],
+        amenityIds: selectedAmenityIds,
       });
 
       if (selectedFiles.length > 0 && room.id) {
@@ -385,6 +409,33 @@ export const RoomCreatePage: React.FC = () => {
             />
           </div>
         </div>
+
+        {amenitiesList.length > 0 && (
+          <div>
+            <label className="text-xs font-semibold text-slate-700 block mb-2">
+              Tiện ích phòng ({selectedAmenityIds.length} đã chọn)
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {amenitiesList.map((a) => {
+                const active = selectedAmenityIds.includes(a.id);
+                return (
+                  <button
+                    key={a.id}
+                    type="button"
+                    onClick={() => toggleAmenity(a.id)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors ${
+                      active
+                        ? 'bg-blue-600 text-white border-blue-600'
+                        : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    {a.name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         <div>
           <label className="text-xs font-semibold text-slate-700 block mb-1">Hình ảnh phòng</label>

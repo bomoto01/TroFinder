@@ -6,12 +6,13 @@ import { chatService } from '../../services/chat.service';
 import { appointmentService } from '../../services/appointment.service';
 import { aiService } from '../../services/ai.service';
 import { authService } from '../../services/auth.service';
+import { favoriteService } from '../../services/favorite.service';
 import { RoomDetail, Review } from '../../types';
 import { ReportLandlordModal } from '../../components/common/ReportLandlordModal';
 import {
   MapPin, Phone, MessageSquare, Calendar, CheckCircle2,
   Sparkles, Star, Send, Loader2, Zap, Droplet, ShieldAlert, Video,
-  X, ChevronLeft, ChevronRight, Images
+  X, ChevronLeft, ChevronRight, Images, Heart
 } from 'lucide-react';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080';
@@ -31,6 +32,35 @@ export const RoomDetailPage: React.FC = () => {
   const [comment, setComment] = useState('');
   const [isSubmittingReview, setIsSubmittingReview] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [isFavorite, setIsFavorite] = useState(false);
+  const [togglingFavorite, setTogglingFavorite] = useState(false);
+
+  useEffect(() => {
+    if (!id || !currentUser) return;
+    favoriteService.isFavorite(Number(id)).then(setIsFavorite).catch(() => {});
+  }, [id]);
+
+  const handleToggleFavorite = async () => {
+    if (!currentUser) {
+      navigate('/login');
+      return;
+    }
+    if (!room) return;
+    setTogglingFavorite(true);
+    try {
+      if (isFavorite) {
+        await favoriteService.removeFavorite(room.id);
+        setIsFavorite(false);
+      } else {
+        await favoriteService.addFavorite(room.id);
+        setIsFavorite(true);
+      }
+    } catch {
+      alert('Không thể cập nhật danh sách yêu thích.');
+    } finally {
+      setTogglingFavorite(false);
+    }
+  };
 
   // Booking modal
   const [showBookingModal, setShowBookingModal] = useState(false);
@@ -173,11 +203,28 @@ export const RoomDetailPage: React.FC = () => {
             </span>
           )}
         </div>
-        <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 mb-2">{room.title}</h1>
-        <p className="text-sm text-slate-500 flex items-center gap-1.5">
-          <MapPin className="w-4 h-4 text-slate-400" />
-          {room.address}
-        </p>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 mb-2">{room.title}</h1>
+            <p className="text-sm text-slate-500 flex items-center gap-1.5">
+              <MapPin className="w-4 h-4 text-slate-400" />
+              {room.address}
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={togglingFavorite}
+            onClick={handleToggleFavorite}
+            className={`px-4 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors shrink-0 ${
+              isFavorite
+                ? 'bg-red-50 border-red-200 text-red-600 hover:bg-red-100'
+                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            <Heart className={`w-4 h-4 ${isFavorite ? 'fill-red-500 text-red-500' : ''}`} />
+            {isFavorite ? 'Đã lưu phòng' : 'Lưu phòng yêu thích'}
+          </button>
+        </div>
       </div>
 
       {/* Image Gallery */}

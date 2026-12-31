@@ -114,8 +114,28 @@ export const AdminDashboardPage: React.FC = () => {
   };
 
   const handleApproveRoom = async (room: RoomSummary, status: 'APPROVED' | 'REJECTED') => {
-    const label = status === 'APPROVED' ? 'DUYỆT' : 'TỪ CHỐI';
-    if (!window.confirm(`Bạn muốn ${label} tin phòng "${room.title}"?`)) return;
+    if (status === 'REJECTED') {
+      const reason = window.prompt(
+        `Nhập lý do TỪ CHỐI tin phòng "${room.title}" (sẽ gửi thông báo tới chủ trọ):`,
+        'Thông tin hoặc hình ảnh phòng chưa rõ ràng, vui lòng cập nhật lại.'
+      );
+      if (reason === null) return;
+      try {
+        const updated = await roomService.approveRoom(room.id, 'REJECTED', reason);
+        setAdminRooms((prev) => {
+          if (roomApprovalFilter !== 'ALL' && updated.approvalStatus !== roomApprovalFilter) {
+            return prev.filter((r) => r.id !== room.id);
+          }
+          return prev.map((r) => (r.id === room.id ? updated : r));
+        });
+        loadDashboard();
+      } catch (err: any) {
+        alert(err.response?.data?.message || 'Không thể cập nhật trạng thái duyệt phòng.');
+      }
+      return;
+    }
+
+    if (!window.confirm(`Bạn muốn DUYỆT tin phòng "${room.title}"?`)) return;
     try {
       const updated = await roomService.approveRoom(room.id, status);
       setAdminRooms((prev) => {

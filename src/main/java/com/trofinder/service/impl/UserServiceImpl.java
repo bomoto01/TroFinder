@@ -10,7 +10,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.trofinder.dto.request.ChangePasswordRequest;
+import com.trofinder.dto.request.NotificationCreateRequest;
 import com.trofinder.dto.request.UpdateProfileRequest;
+import com.trofinder.enums.NotificationType;
+import com.trofinder.service.interfaces.NotificationService;
 import com.trofinder.dto.response.UserResponse;
 import com.trofinder.entity.Room;
 import com.trofinder.entity.User;
@@ -34,6 +37,7 @@ public class UserServiceImpl implements UserService {
     private final RoomRepository roomRepository;
     private final UserMapper userMapper;
     private final PasswordEncoder passwordEncoder;
+    private final NotificationService notificationService;
 
     /**
      * Lấy thông tin người dùng đang đăng nhập
@@ -155,6 +159,25 @@ public class UserServiceImpl implements UserService {
         target.setReputationScore(updatedScore);
         target.setUpdatedAt(LocalDateTime.now());
         User saved = userRepository.save(target);
+
+        try {
+            String trimmedReason = reason != null ? reason.trim() : "";
+            String actionText = delta < 0
+                    ? "bị trừ " + Math.abs(delta) + " điểm uy tín"
+                    : "được cộng " + delta + " điểm uy tín";
+            String content = "Tài khoản của bạn " + actionText
+                    + " (điểm hiện tại: " + updatedScore + ")."
+                    + (!trimmedReason.isEmpty() ? " Lý do: " + trimmedReason : "");
+            notificationService.create(NotificationCreateRequest.builder()
+                    .userId(saved.getId())
+                    .title("Cập nhật điểm uy tín")
+                    .content(content)
+                    .type(NotificationType.SYSTEM)
+                    .referenceId(saved.getId())
+                    .build());
+        } catch (Exception ignored) {
+            // Không làm gián đoạn việc cập nhật điểm uy tín
+        }
 
         return userMapper.toResponse(saved);
     }
